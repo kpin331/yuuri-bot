@@ -1,4 +1,5 @@
 import { Bot, GrammyError, HttpError } from "grammy";
+import { recordPanelCommand } from "./lib/panel-bridge.js";
 import { registerBan, registerBanGuard } from "./handlers/ban.js";
 import { registerBrat } from "./handlers/brat.js";
 import { registerCasino } from "./handlers/casino.js";
@@ -57,6 +58,15 @@ export function createBot(token: string): Bot {
     }
   });
 
+  bot.use(async (ctx, next) => {
+    const text = ctx.message?.text ?? ctx.message?.caption ?? "";
+    const command = /^\s*(\/[A-Za-z0-9_]+|[$!#][A-Za-z0-9_]+|POWERSHELL\s*:)/i.exec(text)?.[1];
+    if (command && ctx.chat) recordPanelCommand({ platform: "telegram", messageId: String(ctx.update.update_id), chatId: String(ctx.chat.id),
+      userId: String(ctx.from?.id ?? "unknown"), name: ctx.from ? [ctx.from.first_name, ctx.from.last_name].filter(Boolean).join(" ") : null,
+      phone: null, groupId: ["group", "supergroup"].includes(ctx.chat.type) ? String(ctx.chat.id) : null,
+      groupName: "title" in ctx.chat ? ctx.chat.title ?? null : null, command, text });
+    await next();
+  });
   registerBanGuard(bot);
 
   bot.use(async (ctx, next) => {

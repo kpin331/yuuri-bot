@@ -1,4 +1,5 @@
 import { checkRateLimit, consumeQuota, getQuota, resolveRole } from "../../core/access.js";
+import { recordPanelCommand } from "../../lib/panel-bridge.js";
 import { formatWait } from "../../core/time.js";
 import {
   getAdminPrefix,
@@ -208,6 +209,11 @@ async function isGroupAdmin(message: IncomingMessage): Promise<boolean> {
 // The main entry point: decides the sender's role, applies the shared anti-abuse
 // rules (ban, rate limit, daily quota), then runs the matching command.
 export async function handleIncoming(message: IncomingMessage): Promise<void> {
+  const panelCommand = parseCommand(message.text);
+  const panelName = panelCommand ? `${panelCommand.prefix}${panelCommand.name}` : /^\s*(#git|POWERSHELL\s*:)/i.exec(message.text)?.[1];
+  if (panelName && message.message?.key?.id) recordPanelCommand({ platform: "whatsapp", messageId: message.message.key.id,
+    chatId: message.chatId, userId: message.userId, name: message.name, phone: message.phone,
+    groupId: message.isGroup ? message.chatId : null, groupName: null, command: panelName, text: message.text });
   const commandName = parseCommand(message.text)?.name ?? "none";
   const sender = message.phone ? `+${message.phone}` : message.userId;
   writeLog(

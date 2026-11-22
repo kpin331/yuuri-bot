@@ -1,4 +1,7 @@
 import { config } from "dotenv";
+import { InputFile } from "grammy";
+import { registerPanelBridge } from "./lib/panel-bridge.js";
+import { getAllowedGroups, getAllowedTelegramGroupIds } from "./lib/config.js";
 import { createBot } from "./bot.js";
 import { closeDatabase, initDatabase } from "./lib/db.js";
 import { checkRequiredTools, TOOLS } from "./lib/tools.js";
@@ -62,6 +65,23 @@ const stopLoanReminders = startLoanReminderScheduler({
   },
 });
 const whatsapp = startWhatsApp((socket) => { whatsappSocket = socket; });
+const stopPanelBridge = registerPanelBridge({
+  targets: () => [
+    ...getAllowedTelegramGroupIds().map(id => ({ platform: "telegram" as const, id: String(id), ready: bot.isRunning() })),
+    ...getAllowedGroups().filter(id => id.endsWith("@g.us")).map(id => ({ platform: "whatsapp" as const, id, ready: !!whatsappSocket?.ws.isOpen })),
+  ],
+  send: async ({ platform, id, text, media }) => {
+    if (platform === "telegram") {
+      if (!media) return bot.api.sendMessage(Number(id), text);
+      if (media.mime.startsWith("image/")) return bot.api.sendPhoto(Number(id), new InputFile(media.path), { caption: text });
+      return bot.api.sendVideo(Number(id), new InputFile(media.path), { caption: text });
+    }
+    if (!whatsappSocket?.ws.isOpen) throw new Error("WhatsApp belum tersambung.");
+    if (!media) return whatsappSocket.sendMessage(id, { text });
+    if (media.mime.startsWith("image/")) return whatsappSocket.sendMessage(id, { image: { url: media.path }, caption: text });
+    return whatsappSocket.sendMessage(id, { video: { url: media.path }, mimetype: media.mime, caption: text });
+  },
+});
 
 let shuttingDown = false;
 const shutdown = async (): Promise<void> => {
@@ -69,6 +89,7 @@ const shutdown = async (): Promise<void> => {
   shuttingDown = true;
   writeLog("SHUTDOWN", "bot stopping");
   stopLoanReminders();
+  stopPanelBridge();
   await Promise.allSettled([bot.stop(), whatsapp?.close()]);
   await flushRuntimeMedia();
   closeDatabase();
