@@ -12,7 +12,7 @@ import { rankCommands } from "./rank.js";
 import { playCommand } from "./play.js";
 import { quotaCommand } from "./quota.js";
 import { smemeCommand } from "./smeme.js";
-import { stickerCommand } from "./sticker.js";
+import { soundStickerCommand, stickerCommand } from "./sticker.js";
 import { sysCommand } from "./sys.js";
 import { toimgCommand } from "./toimg.js";
 import { tovidCommand } from "./tovid.js";
@@ -47,6 +47,7 @@ const ALL: WaCommand[] = [
   broadcastCommand,
   ...rankCommands,
   stickerCommand,
+  soundStickerCommand,
   stickerAddCommand,
   stickerRemoveCommand,
   aiResetCommand,

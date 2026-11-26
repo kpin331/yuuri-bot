@@ -56,6 +56,7 @@ function sections(): Section[] {
       title: "Stiker",
       items: [
         { name: "s", label: `${p}s — Balas gambar atau video untuk membuat stiker` },
+        { name: "ss", label: `${p}ss — Buat stiker dengan suara asli video` },
         { name: "smeme", label: `${p}smeme — Ubah gambar atau stiker menjadi meme (atas | bawah)` },
         { name: "toimg", label: `${p}toimg — Balas stiker untuk mengubahnya menjadi PNG` },
         { name: "tovid", label: `${p}tovid — Balas stiker untuk mengubahnya menjadi video MP4` },

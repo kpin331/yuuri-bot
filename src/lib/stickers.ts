@@ -7,6 +7,7 @@ const STATIC_LIMIT = 512 * 1024;
 const VIDEO_LIMIT = 256 * 1024;
 // WhatsApp animated stickers are animated WebP, capped at 1 MB.
 const WA_ANIMATED_LIMIT = 1024 * 1024;
+const WA_STICKER_SECONDS = "3";
 
 async function sizeOf(path: string): Promise<number> {
   return (await stat(path)).size;
@@ -110,7 +111,7 @@ export async function makeAnimatedSticker(input: string, output: string): Promis
       "-i",
       input,
       "-t",
-      "3",
+      WA_STICKER_SECONDS,
       "-an",
       "-vf",
       "scale=512:512:force_original_aspect_ratio=decrease,format=yuva420p,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,fps=15",
@@ -128,6 +129,19 @@ export async function makeAnimatedSticker(input: string, output: string): Promis
       throw new Error(`Gagal membuat stiker dengan ffmpeg: ${stderr.trim()}`);
     }
     if ((await sizeOf(output)) <= WA_ANIMATED_LIMIT) return;
+  }
+  throw new Error("Ukuran stiker melebihi 1 MB.");
+}
+
+export async function extractStickerAudio(input: string, output: string): Promise<void> {
+  const { code, stderr } = await exec(TOOLS.ffmpeg, [
+    "-hide_banner", "-loglevel", "error", "-y", "-i", input,
+    "-map", "0:a:0", "-t", WA_STICKER_SECONDS, "-vn",
+    "-c:a", "libopus", "-ac", "1", "-ar", "48000", "-b:a", "32k", "-f", "ogg", output,
+  ]);
+  if (code !== 0) {
+    if (stderr.includes("matches no streams")) throw new Error("Video ini tidak punya suara. Gunakan .s untuk stiker biasa.");
+    throw new Error("Audio video tidak dapat dibaca.");
   }
 }
 

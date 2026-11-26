@@ -4,6 +4,7 @@ import type { AnyMessageContent, WASocket, WAMessage } from "@whiskeysockets/bai
 import type { MediaFile } from "../../lib/media.js";
 import type { IncomingMessage } from "./types.js";
 import { archiveMediaBuffer } from "../../lib/runtime.js";
+import { relaySoundSticker } from "./sound-sticker.js";
 
 // Everything needed to answer a message: the socket, where to send, and the
 // message to quote so replies stay threaded.
@@ -121,6 +122,11 @@ export function sendAudio(target: ReplyTarget, audio: Buffer, seconds?: number):
 
 export function sendSticker(target: ReplyTarget, sticker: Buffer, fileName = "sticker.webp"): Promise<void> {
   return archiveMediaBuffer(sticker, fileName).then(() => send(target, { sticker }));
+}
+
+export async function sendSoundSticker(target: ReplyTarget, sticker: Buffer, audio: Buffer): Promise<void> {
+  const id = await relaySoundSticker(target, sticker, audio);
+  rememberSentMessage(target.jid, id);
 }
 
 export function sendDocument(

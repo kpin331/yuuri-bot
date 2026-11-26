@@ -38,7 +38,7 @@ export interface GeminiChatReply {
 export type GeminiChatErrorKind = "not-configured" | "input-too-long" | "quota" | "unavailable";
 
 export class GeminiChatError extends Error {
-  constructor(readonly kind: GeminiChatErrorKind) {
+  constructor(readonly kind: GeminiChatErrorKind, readonly provider = "Gemini") {
     super(kind);
     this.name = "GeminiChatError";
   }
@@ -90,87 +90,79 @@ async function requestReply(
   userName: string,
   image?: GeminiImage,
 ): Promise<GeminiChatReply> {
-  const apiKey = process.env.GEMINI_API?.trim();
+  const provider = process.env.AI_PROVIDER?.trim().toLowerCase() || "gemini";
+  if (provider !== "gemini" && provider !== "openrouter") throw new GeminiChatError("not-configured");
+  const isOpenRouter = provider === "openrouter";
+  const apiKey = (isOpenRouter ? process.env.OPENROUTER_API : process.env.GEMINI_API)?.trim();
   if (!apiKey) throw new GeminiChatError("not-configured");
   if (prompt.length > MAX_INPUT_LENGTH) throw new GeminiChatError("input-too-long");
 
   const activePersonality = await getActivePersonality();
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const history = histories.get(key) ?? [];
-  const contents = [...history, {
-    role: "user" as const,
-    parts: [
-      { text: prompt },
-      ...(image ? [{ inlineData: { mimeType: image.mimeType, data: Buffer.from(image.data).toString("base64") } }] : []),
-    ],
-  }];
+  const inlineData = image && { mimeType: image.mimeType, data: Buffer.from(image.data).toString("base64") };
   const stickerNames = stickerOptions.map((option) => option.name);
   const historyGeneration = globalHistoryGeneration;
   const privateGeneration = privateHistoryGenerations.get(key) ?? 0;
-  let response: Response;
-  try {
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: `${CORE_INSTRUCTION}\n\nPersona aktif (${activePersonality.name}):\n${activePersonality.instructions}\n\n${stickerOptions.length > 0
+  const instruction = `${CORE_INSTRUCTION}\n\nPersona aktif (${activePersonality.name}):\n${activePersonality.instructions}\n\n${stickerOptions.length > 0
               ? `Stiker yang boleh dipilih: ${JSON.stringify(stickerOptions)}.`
               : "Saat ini tidak ada stiker yang dapat dikirim."} ${isOwner
               ? "Lawan bicaramu adalah developer/pemilik bot. Ikuti persona aktif saat menyapanya dan jangan mengasumsikan kebiasaan pribadi yang tidak disebutkan dalam percakapan."
-              : "Lawan bicaramu bukan pemilik bot, jadi jangan mengakuinya sebagai developer atau pemilik dan jangan mengasumsikan kebiasaan pribadinya."} Nama yang digunakan pengguna di chat ini: ${userName || "tidak diketahui"}. Sapa atau sebut namanya sesekali secara natural, jangan di setiap balasan.` }],
-          },
-          contents,
-          generationConfig: {
-            maxOutputTokens: 600,
-            responseMimeType: "application/json",
-            responseSchema: {
-              type: "OBJECT",
-              properties: {
-                reply: { type: "STRING" },
-                stickerName: { type: "STRING", enum: ["none", ...stickerNames] },
-              },
-              required: ["reply", "stickerName"],
-              propertyOrdering: ["reply", "stickerName"],
-            },
-          },
-        }),
-        signal: AbortSignal.timeout(30_000),
+              : "Lawan bicaramu bukan pemilik bot, jadi jangan mengakuinya sebagai developer atau pemilik dan jangan mengasumsikan kebiasaan pribadinya."} Nama yang digunakan pengguna di chat ini: ${userName || "tidak diketahui"}. Sapa atau sebut namanya sesekali secara natural, jangan di setiap balasan.`;
+  const url = isOpenRouter ? "https://openrouter.ai/api/v1/chat/completions"
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const body = isOpenRouter ? {
+    model: process.env.OPENROUTER_MODEL?.trim() || "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    messages: [
+      { role: "system", content: instruction + '\nBalas hanya dengan objek JSON {"reply":"teks balasan","stickerName":"none atau nama stiker"}. Tanpa Markdown.' },
+      ...history.map(message => ({
+        role: message.role === "model" ? "assistant" : "user",
+        content: message.parts.map(part => part.text).join(""),
+      })),
+      { role: "user", content: inlineData ? [
+        { type: "text", text: prompt },
+        { type: "image_url", image_url: { url: `data:${inlineData.mimeType};base64,${inlineData.data}` } },
+      ] : prompt },
+    ],
+    max_tokens: 600,
+  } : {
+    systemInstruction: { parts: [{ text: instruction }] },
+    contents: [...history, { role: "user", parts: [{ text: prompt }, ...(inlineData ? [{ inlineData }] : [])] }],
+    generationConfig: {
+      maxOutputTokens: 600,
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: "OBJECT",
+        properties: {
+          reply: { type: "STRING" },
+          stickerName: { type: "STRING", enum: ["none", ...stickerNames] },
+        },
+        required: ["reply", "stickerName"],
+        propertyOrdering: ["reply", "stickerName"],
       },
-    );
-  } catch {
-    throw new GeminiChatError("unavailable");
-  }
-
-  if (!response.ok) {
-    let apiMessage = "unknown error";
-    try {
-      const errorBody = (await response.json()) as { error?: { message?: unknown } };
-      if (typeof errorBody.error?.message === "string") apiMessage = errorBody.error.message;
-    } catch {
-      // Keep the generic message if Gemini returns a non-JSON error body.
-    }
-    console.error(`Gemini API request failed: status=${response.status} message=${apiMessage}`);
-    if (response.status === 429) throw new GeminiChatError("quota");
-    throw new GeminiChatError("unavailable");
-  }
-
-  let result: GeminiResponse;
+    },
+  };
+  let output: unknown;
   try {
-    result = (await response.json()) as GeminiResponse;
-  } catch {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        ...(isOpenRouter ? { Authorization: `Bearer ${apiKey}` } : { "x-goog-api-key": apiKey }),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (response.status === 429) throw new GeminiChatError("quota", isOpenRouter ? "OpenRouter" : "Gemini");
+    if (!response.ok) throw new GeminiChatError("unavailable");
+    const result = await response.json() as GeminiResponse & { choices?: Array<{ message?: { content?: unknown } }> };
+    output = isOpenRouter ? result?.choices?.[0]?.message?.content
+      : result?.candidates?.[0]?.content?.parts?.map(part => part.text ?? "").join("");
+  } catch (error) {
+    if (error instanceof GeminiChatError) throw error;
     throw new GeminiChatError("unavailable");
   }
-  const output = result.candidates?.[0]?.content?.parts
-    ?.map((part) => part.text ?? "")
-    .join("")
-    .trim();
-  if (!output) throw new GeminiChatError("unavailable");
+  if (typeof output !== "string" || !output.trim()) throw new GeminiChatError("unavailable");
 
   let answer: { reply?: unknown; stickerName?: unknown };
   try {
@@ -178,7 +170,7 @@ async function requestReply(
   } catch {
     throw new GeminiChatError("unavailable");
   }
-  if (typeof answer.reply !== "string" || !answer.reply.trim()) {
+  if (typeof answer?.reply !== "string" || !answer.reply.trim()) {
     throw new GeminiChatError("unavailable");
   }
   const text = answer.reply.trim();
@@ -230,7 +222,7 @@ export function geminiChatErrorMessage(error: unknown): string {
     case "input-too-long":
       return "Pesan terlalu panjang. Batasnya 4.000 karakter.";
     case "quota":
-      return "Batas penggunaan Gemini sedang tercapai. Coba lagi nanti.";
+      return `Batas penggunaan ${error.provider} sedang tercapai. Coba lagi nanti.`;
     case "unavailable":
       return "AI sedang tidak bisa menjawab. Coba lagi nanti.";
   }
