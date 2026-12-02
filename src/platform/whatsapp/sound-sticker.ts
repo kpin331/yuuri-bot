@@ -11,8 +11,19 @@ export function attachStickerAudio(sticker: proto.Message.IStickerMessage, audio
     proto.Message.StickerMessage.encode = (message, writer) => {
       const encoded = encode(message, writer);
       const bytes = audioBySticker.get(message);
-      if (bytes) encoded.uint32((26 << 3) | 2).bytes(bytes);
+      if (bytes) encoded.uint32(24 << 3).uint32(0).uint32((26 << 3) | 2).bytes(bytes);
       return encoded;
+    };
+    // Keep stickerMessage visible to Baileys for media routing. On the wire,
+    // WhatsApp uses audioStickerMessage (134) containing a FutureProofMessage.
+    const encodeMessage = proto.Message.encode;
+    proto.Message.encode = (message, writer) => {
+      if (!message.stickerMessage || !audioBySticker.has(message.stickerMessage)) return encodeMessage(message, writer);
+      const { stickerMessage, ...outer } = message;
+      const encoded = encodeMessage(outer, writer);
+      const envelope = encoded.uint32((134 << 3) | 2).fork();
+      encodeMessage({ stickerMessage }, envelope.uint32(10).fork()).ldelim();
+      return envelope.ldelim();
     };
     installed = true;
   }

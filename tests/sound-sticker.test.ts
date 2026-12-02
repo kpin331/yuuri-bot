@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -6,27 +7,64 @@ import { join } from "node:path";
 import { it } from "node:test";
 import { proto, type WASocket } from "@whiskeysockets/baileys";
 import protobuf from "protobufjs/minimal.js";
-import { extractStickerAudio, makeAnimatedSticker } from "../src/lib/stickers.js";
+import { makeSoundSticker, makeAnimatedSticker } from "../src/lib/stickers.js";
 import { TOOLS } from "../src/lib/tools.js";
 import { relaySoundSticker } from "../src/platform/whatsapp/sound-sticker.js";
 
-it("encodes a three-second sticker and its encrypted Opus attachment in one WhatsApp message", async () => {
+function chunks(webp: Buffer, name: string): Buffer[] {
+  const found: Buffer[] = [];
+  for (let pos = 12; pos + 8 <= webp.length;) {
+    const length = webp.readUInt32LE(pos + 4);
+    if (webp.toString("ascii", pos, pos + 4) === name) found.push(webp.subarray(pos + 8, pos + 8 + length));
+    pos += 8 + length + (length % 2);
+  }
+  return found;
+}
+
+const metadata = { packId: "test", packName: "test", publisher: "test" };
+
+for (const [size, seconds] of [["64x96", 2], ["96x64", 7], ["64x96", 12]] as const) {
+it(`stretches ${size} to a square and keeps all ${seconds} seconds of animation and sound`, async () => {
   const dir = await mkdtemp(join(tmpdir(), "ss-test-"));
   try {
     const input = join(dir, "clip.mp4");
     const audio = join(dir, "audio.ogg");
     const sticker = join(dir, "visual.webp");
-    execFileSync(TOOLS.ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=64x64:r=10",
-      "-f", "lavfi", "-i", "sine=frequency=440", "-t", "4", input], { windowsHide: true });
-    await extractStickerAudio(input, audio);
-    await makeAnimatedSticker(input, sticker);
-    const sound = await readFile(audio);
-    const visual = await readFile(sticker);
+    execFileSync(TOOLS.ffmpeg, ["-loglevel", "error", "-f", "lavfi", "-i",
+      `testsrc2=s=${size}:r=10,drawbox=x=0:y=0:w=iw:h=ih:color=white:t=5`,
+      "-f", "lavfi", "-i", "sine=frequency=440", "-af", `volume=0:enable='lt(t,${seconds - 0.5})'`,
+      "-t", String(seconds), input], { windowsHide: true });
+    const { sticker: visual, audio: sound } = await makeSoundSticker(input, sticker, audio, metadata);
     assert.ok(sound.includes(Buffer.from("OpusHead")));
     assert.ok(visual.includes(Buffer.from("ANIM")));
     const duration = Number(execFileSync(TOOLS.ffprobe, ["-v", "error", "-show_entries", "format=duration",
       "-of", "default=nw=1:nk=1", audio], { windowsHide: true }));
-    assert.ok(duration >= 3 && duration < 3.05);
+    assert.ok(Math.abs(duration - seconds) < 0.05);
+    const tail = execFileSync(TOOLS.ffmpeg, ["-loglevel", "error", "-ss", String(seconds - 0.25),
+      "-i", audio, "-f", "s16le", "pipe:1"], { windowsHide: true });
+    assert.ok(tail.some(byte => byte > 0));
+    const frames = chunks(visual, "ANMF");
+    const animationMs = frames.reduce((total, frame) => total + frame.readUIntLE(12, 3), 0);
+    assert.ok(Math.abs(animationMs - seconds * 1000) < 210, `animation lasted ${animationMs}ms`);
+    const canvas = chunks(visual, "VP8X")[0]!;
+    assert.equal(canvas.readUIntLE(4, 3) + 1, 512);
+    assert.equal(canvas.readUIntLE(7, 3) + 1, 512);
+    const frame = frames[0]!.subarray(16);
+    const header = Buffer.from("RIFF0000WEBP");
+    header.writeUInt32LE(frame.length + 4, 4);
+    const rgb = execFileSync(TOOLS.ffmpeg, ["-loglevel", "error", "-i", "pipe:0", "-pix_fmt", "rgb24",
+      "-f", "rawvideo", "pipe:1"], { input: Buffer.concat([header, frame]), windowsHide: true });
+    for (const [x, y] of [[2, 256], [509, 256], [256, 2], [256, 509]]) {
+      const offset = (y * 512 + x) * 3;
+      assert.ok(rgb.subarray(offset, offset + 3).every(channel => channel > 235));
+    }
+    const exif = chunks(visual, "EXIF")[0]!;
+    assert.equal(exif.readUInt16BE(10), 0x5741);
+    const jsonOffset = exif.readUInt32BE(18);
+    assert.equal(jsonOffset + exif.readUInt32BE(14), exif.length);
+    assert.equal(JSON.parse(exif.subarray(jsonOffset).toString())["sound-sha256"],
+      createHash("sha256").update(sound).digest("base64"));
+    if (seconds !== 7) return;
 
     const uploads: string[] = [];
     const sock = {
@@ -37,17 +75,25 @@ it("encodes a three-second sticker and its encrypted Opus attachment in one What
       },
       relayMessage: async (_jid: string, message: proto.IMessage) => {
         const wire = protobuf.Reader.create(proto.Message.encode(message).finish());
-        assert.equal(wire.uint32(), (26 << 3) | 2);
-        const fields = protobuf.Reader.create(wire.bytes());
+        assert.equal(wire.uint32(), (134 << 3) | 2);
+        const envelope = protobuf.Reader.create(wire.bytes());
         assert.equal(wire.pos, wire.len);
+        assert.equal(envelope.uint32(), 10);
+        const inner = protobuf.Reader.create(envelope.bytes());
+        assert.equal(inner.uint32(), (26 << 3) | 2);
+        const fields = protobuf.Reader.create(inner.bytes());
         let attached: proto.Message.IAudioMessage | undefined;
+        let stickerFlag: number | undefined;
         while (fields.pos < fields.len) {
           const tag = fields.uint32();
           if (tag >>> 3 === 26) attached = proto.Message.AudioMessage.decode(fields.bytes());
+          else if (tag >>> 3 === 24) stickerFlag = fields.uint32();
           else fields.skipType(tag & 7);
         }
         assert.equal(attached?.directPath, "/audio");
+        assert.equal(stickerFlag, 0);
         assert.equal(attached?.mediaKey?.length, 32);
+        assert.deepEqual(Buffer.from(attached!.fileSha256!), createHash("sha256").update(sound).digest());
         assert.equal(message.stickerMessage?.isAnimated, true);
         return "sent";
       },
@@ -56,8 +102,14 @@ it("encodes a three-second sticker and its encrypted Opus attachment in one What
     assert.equal(id, "sent");
     assert.deepEqual(uploads.sort(), ["audio", "sticker"]);
     assert.equal(proto.Message.StickerMessage.encode({}).finish().length, 0);
-    await assert.rejects(extractStickerAudio(sticker, audio), /tidak punya suara/);
+    await makeAnimatedSticker(input, sticker);
+    const ordinaryFrames = chunks(await readFile(sticker), "ANMF");
+    assert.ok(Math.abs(ordinaryFrames.reduce((sum, frame) => sum + frame.readUIntLE(12, 3), 0) - 3000) < 100);
+    const silent = join(dir, "silent.mp4");
+    execFileSync(TOOLS.ffmpeg, ["-loglevel", "error", "-i", input, "-an", "-c:v", "copy", silent], { windowsHide: true });
+    await assert.rejects(makeSoundSticker(silent, sticker, audio, metadata), /tidak punya suara/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
+}

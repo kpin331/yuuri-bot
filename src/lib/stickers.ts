@@ -1,4 +1,5 @@
-import { stat } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, stat } from "node:fs/promises";
 import { exec } from "./exec.js";
 import { TOOLS } from "./tools.js";
 
@@ -133,16 +134,40 @@ export async function makeAnimatedSticker(input: string, output: string): Promis
   throw new Error("Ukuran stiker melebihi 1 MB.");
 }
 
-export async function extractStickerAudio(input: string, output: string): Promise<void> {
+export async function makeSoundSticker(input: string, visualPath: string, audioPath: string, metadata: StickerExifMetadata) {
+  const probe = await exec(TOOLS.ffprobe, ["-v", "error", "-select_streams", "v:0",
+    "-show_entries", "stream=duration:format=duration", "-of", "json", input]);
+  if (probe.code !== 0) throw new Error("Video tidak dapat dibaca.");
+  const info = JSON.parse(probe.stdout) as { streams?: { duration?: string }[]; format?: { duration?: string } };
+  const video = info.streams?.[0];
+  const duration = Number(video?.duration) || Number(info.format?.duration);
+  if (!video || !Number.isFinite(duration) || duration <= 0) throw new Error("Durasi video tidak dapat dibaca.");
+
   const { code, stderr } = await exec(TOOLS.ffmpeg, [
     "-hide_banner", "-loglevel", "error", "-y", "-i", input,
-    "-map", "0:a:0", "-t", WA_STICKER_SECONDS, "-vn",
-    "-c:a", "libopus", "-ac", "1", "-ar", "48000", "-b:a", "32k", "-f", "ogg", output,
+    "-map", "0:a:0", "-t", String(duration), "-vn", "-af", "aresample=async=1:first_pts=0,apad",
+    "-c:a", "libopus", "-ac", "1", "-ar", "48000", "-b:a", "32k", "-f", "ogg", audioPath,
   ]);
   if (code !== 0) {
     if (stderr.includes("matches no streams")) throw new Error("Video ini tidak punya suara. Gunakan .s untuk stiker biasa.");
     throw new Error("Audio video tidak dapat dibaca.");
   }
+  if (await sizeOf(audioPath) > WA_ANIMATED_LIMIT) throw new Error("Audio durasi penuh melebihi 1 MB.");
+  const audio = await readFile(audioPath);
+  const soundSha256 = createHash("sha256").update(audio).digest("base64");
+  const limit = 500 * 1024;
+  for (const [fps, quality] of [[15, 70], [15, 40], [12, 30], [8, 20], [5, 12]] as const) {
+    const conversion = await exec(TOOLS.ffmpeg, [
+      "-hide_banner", "-loglevel", "error", "-y", "-i", input, "-map", "0:v:0", "-an",
+      "-vf", `fps=${fps},scale=512:512,setsar=1,format=yuva420p`,
+      "-c:v", "libwebp", "-q:v", String(quality), "-loop", "0", "-f", "webp", visualPath,
+    ]);
+    if (conversion.code !== 0) throw new Error("Animasi video tidak dapat dibuat.");
+    if (await sizeOf(visualPath) > limit) continue;
+    const sticker = addStickerExif(await readFile(visualPath), { ...metadata, soundSha256 });
+    if (sticker.length <= limit) return { sticker, audio };
+  }
+  throw new Error("Stiker durasi penuh melebihi 500 KB. Coba video yang lebih pendek.");
 }
 
 // WhatsApp shows a sticker's pack name and author from a JSON blob stored in a
@@ -153,6 +178,7 @@ export interface StickerExifMetadata {
   packName: string;
   publisher: string;
   emojis?: string[];
+  soundSha256?: string;
 }
 
 // VP8X feature byte: bit for "EXIF metadata present".
@@ -167,9 +193,17 @@ function buildExifPayload(metadata: StickerExifMetadata): Buffer {
       "sticker-pack-name": metadata.packName,
       "sticker-pack-publisher": metadata.publisher,
       emojis: metadata.emojis ?? [],
+      ...(metadata.soundSha256 ? { "sound-sha256": metadata.soundSha256 } : {}),
     }),
     "utf8",
   );
+
+  if (metadata.soundSha256) {
+    // Sound stickers use a TIFF IFD with a zero next-IFD pointer before the WA JSON.
+    const header = Buffer.from("4d4d002a00000008000157410007000000000000001a00000000", "hex");
+    header.writeUInt32BE(json.length, 14);
+    return Buffer.concat([header, json]);
+  }
 
   const header = Buffer.from([
     0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00, 0x01, 0x00, 0x41, 0x57, 0x07, 0x00, 0x00, 0x00,
