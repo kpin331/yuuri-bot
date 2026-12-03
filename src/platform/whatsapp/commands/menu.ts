@@ -9,7 +9,7 @@ import { startMessage } from "../../../lib/start-message.js";
 import { getXp } from "../../../lib/xp-storage.js";
 import { levelForXp } from "../../../lib/xp.js";
 
-const TITLE = "Yuuri Bot V1.0✨";
+const TITLE = "Yuuri Bot V1.2.0✨";
 const SUBTITLE = "Daftar perintah yang tersedia";
 
 interface Item {
@@ -26,7 +26,7 @@ function sections(): Section[] {
   const p = getCommandPrefix();
   return [
     {
-      title: "Umum",
+      title: "📋 Umum",
       items: [
         { name: "start", label: `${p}start — Sapaan, jumlah command, dan level` },
         { name: "menu", label: `${p}menu — Tampilkan menu ini` },
@@ -43,7 +43,7 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "Game",
+      title: "🎮 Game",
       items: [
         { name: "tebakkata", label: `${p}tebakkata (COMING SOON)` },
         { name: "rpg", label: `${p}rpg - Petualangan taktis (beta)` },
@@ -53,7 +53,7 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "Stiker",
+      title: "🏷️ Stiker",
       items: [
         { name: "s", label: `${p}s — Balas gambar atau video untuk membuat stiker` },
         { name: "ss", label: `${p}ss — Buat stiker dengan suara asli video` },
@@ -63,7 +63,7 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "Multimedia",
+      title: "🎬 Multimedia",
       items: [
         { name: "play", label: `${p}play — Cari di YouTube lalu kirim audio atau video` },
         { name: "brat", label: `${p}brat <teks> — Buat gambar atau animasi brat` },
@@ -71,7 +71,7 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "Alat",
+      title: "🛠️ Alat",
       items: [
         { name: "roll", label: `${p}roll [NdS] — Lempar dadu` },
         { name: "flip", label: `${p}flip — Lempar koin tanpa taruhan` },
@@ -84,7 +84,7 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "Kasino virtual",
+      title: "🎲 Kasino virtual",
       items: [
         { name: "slot", label: `${p}slot <taruhan> — Main slot virtual` },
         { name: "coin", label: `${p}coin <taruhan> cara|angka — Lempar koin` },
@@ -93,7 +93,7 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "Keuangan virtual",
+      title: "💰 Keuangan virtual",
       items: [
         { name: "tukar", label: `${p}tukar [jumlah Point 1-50] - Tukar Point menjadi saldo wallet` },
         { name: "bank", label: `${p}bank [deposit|tarik jumlah] - Kelola saldo bank virtual` },
@@ -103,7 +103,7 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "Pengunduh",
+      title: "📥 Pengunduh",
       items: [
         { name: "dl", label: `${p}dl — Unduh media dari tautan yang didukung` },
         { name: "ig", label: `${p}ig — Unduh dari Instagram` },
@@ -113,14 +113,14 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "Pencarian Gambar",
+      title: "🖼️ Pencarian Gambar",
       items: [
         { name: "pin", label: `${p}pin — Gambar Pinterest teratas (kata kunci atau tautan)` },
         { name: "pixiv", label: `${p}pixiv — Ilustrasi Pixiv; !pixiv nsfw true|false (pemilik)` },
       ],
     },
     {
-      title: "Moderasi",
+      title: "🛡️ Moderasi",
       items: [
         { name: "ban", label: `${p}ban — Blokir pengguna (admin)` },
         { name: "bangroup", label: `${p}bangroup — Blokir dan hapus pesan di grup (admin)` },
@@ -142,7 +142,7 @@ export function buildMenu(): string {
   lines.push(
     "",
     "================",
-    "<Sistem>",
+    "<⚙️ Sistem>",
     "- $purge - Hapus file media di folder Media (khusus pemilik)",
     "- $addmoney <target> <jumlah> - Tambah saldo wallet (khusus pemilik)",
     "- $bc <pesan> - Siarkan ke grup ALLOWED_GROUPS (khusus pemilik, chat pribadi)",

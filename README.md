@@ -1,4 +1,4 @@
-# Yuuri Bot V1.0
+# Yuuri Bot V1.2.0
 
 Yuuri adalah bot Telegram dan WhatsApp untuk membuat stiker, mengunduh media, bermain, dan mengelola grup. Kedua platform berjalan dalam satu proses Node.js. Telegram diperlukan saat startup. WhatsApp bisa ditautkan saat setup atau ditambahkan kemudian.
 

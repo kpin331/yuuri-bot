@@ -17,8 +17,8 @@ describe("Telegram menu photo", () => {
     assert.ok(menu.includes("$purge"));
     assert.ok(menu.includes("/tukar [jumlah Point 1-50]"));
     assert.ok(menu.includes("/bank [deposit|tarik jumlah]"));
-    const financeStart = menu.indexOf("&lt;Keuangan virtual&gt;");
-    const financeEnd = menu.indexOf("&lt;Pengunduh&gt;", financeStart);
+    const financeStart = menu.indexOf("&lt;💰 Keuangan virtual&gt;");
+    const financeEnd = menu.indexOf("&lt;📥 Pengunduh&gt;", financeStart);
     const financeMenu = menu.slice(financeStart, financeEnd);
     assert.ok(financeMenu.includes("/tf <target> <jumlah> - Transfer saldo wallet"));
     assert.ok(financeMenu.includes("/pinjam <jumlah> - Pinjaman saldo virtual"));
@@ -27,7 +27,13 @@ describe("Telegram menu photo", () => {
     assert.ok(menu.includes("/quota — Lihat kuota dan paket isi ulang minimum, basic, max"));
     assert.ok(menu.includes("/wordle Tebak kata 5 huruf"));
     assert.doesNotMatch(menu, /\/wordle \(COMING SOON\)/i);
-    assert.ok(menu.includes("<b>&lt;Umum&gt;</b>"));
+    assert.ok(menu.includes("Yuuri Bot V1.2.0"));
+    for (const title of [
+      "📋 Umum", "🎮 Game", "🏷️ Stiker", "🛠️ Alat", "🎬 Multimedia",
+      "🎲 Kasino virtual", "💰 Keuangan virtual", "📥 Pengunduh", "🖼️ Pencarian Gambar", "🛡️ Moderasi", "⚙️ Sistem",
+    ]) {
+      assert.ok(menu.includes(`<b>&lt;${title}&gt;</b>`), title);
+    }
     assert.ok(menu.includes("================"));
     assert.ok(menu.split("\n").filter((line) => /^- (\/|!|\$|POWERSHELL:)/.test(line)).length > 0);
   });

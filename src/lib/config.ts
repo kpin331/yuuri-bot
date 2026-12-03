@@ -130,11 +130,11 @@ export function getAdminQuota(): number {
 
 // Rate limit: at most RATE_LIMIT requests per RATE_WINDOW_SECONDS per user.
 export function getRateLimit(): number {
-  return positiveInt(process.env.RATE_LIMIT, 3);
+  return positiveInt(process.env.RATE_LIMIT, 5);
 }
 
 export function getRateWindowSeconds(): number {
-  return positiveInt(process.env.RATE_WINDOW_SECONDS, 60);
+  return positiveInt(process.env.RATE_WINDOW_SECONDS, 10);
 }
 
 // Timezone used for the daily quota reset (default Asia/Jakarta).

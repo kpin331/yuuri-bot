@@ -74,7 +74,7 @@ describe("whatsapp menu", () => {
 
     assert.equal(sent.length, 1);
     assert.ok(Buffer.isBuffer(sent[0]?.content.image), "expected an image message");
-    assert.ok(sent[0]?.content.caption?.includes("Yuuri Bot V1.0"));
+    assert.ok(sent[0]?.content.caption?.includes("Yuuri Bot V1.2.0"));
     const menu = sent[0]?.content.caption ?? "";
     assert.ok(menu.includes("POWERSHELL:"));
     assert.ok(menu.includes("$purge"));
@@ -84,8 +84,8 @@ describe("whatsapp menu", () => {
     assert.ok(menu.includes(".wordle - Tebak kata 5 huruf"));
     assert.doesNotMatch(menu, /\.wordle .*COMING SOON/i);
     assert.ok(menu.includes(".tt — Unduh dari TikTok"));
-    const financeStart = menu.indexOf("<Keuangan virtual>");
-    const financeEnd = menu.indexOf("<Pengunduh>", financeStart);
+    const financeStart = menu.indexOf("<💰 Keuangan virtual>");
+    const financeEnd = menu.indexOf("<📥 Pengunduh>", financeStart);
     const financeMenu = menu.slice(financeStart, financeEnd);
     assert.match(financeMenu, /\.tf <target> <jumlah> .*Transfer saldo wallet/);
     assert.match(financeMenu, /\.pinjam <jumlah> .*Pinjaman virtual, bunga 10%/);
@@ -94,7 +94,12 @@ describe("whatsapp menu", () => {
     assert.ok(menu.includes("$addmoney <target> <jumlah>"));
     assert.ok(menu.includes("$bc <pesan>"));
     assert.ok(menu.includes("#git"));
-    assert.ok(menu.includes("<Umum>"));
+    for (const title of [
+      "📋 Umum", "🎮 Game", "🏷️ Stiker", "🛠️ Alat", "🎬 Multimedia",
+      "🎲 Kasino virtual", "💰 Keuangan virtual", "📥 Pengunduh", "🖼️ Pencarian Gambar", "🛡️ Moderasi", "⚙️ Sistem",
+    ]) {
+      assert.ok(menu.includes(`<${title}>`), title);
+    }
     assert.ok(menu.includes("================"));
     assert.ok(menu.split("\n").some((line) => line.startsWith("- .menu")));
   });
@@ -113,7 +118,7 @@ describe("whatsapp menu", () => {
     await menuCommand.run({ message: makeMessage(sock), args: "", role: "member" });
 
     assert.equal(sent.length, 1);
-    assert.ok(sent[0]?.content.text?.includes("Yuuri Bot V1.0"));
+    assert.ok(sent[0]?.content.text?.includes("Yuuri Bot V1.2.0"));
     assert.equal(sent[0]?.content.image, undefined);
   });
 

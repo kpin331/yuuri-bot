@@ -85,14 +85,14 @@ describe("whatsapp config", () => {
   it("falls back for invalid quota and rate values", () => {
     assert.equal(getDefaultQuota(), 50);
     assert.equal(getAdminQuota(), 30);
-    assert.equal(getRateLimit(), 3);
+    assert.equal(getRateLimit(), 5);
 
     process.env.DEFAULT_QUOTA = "5";
     process.env.ADMIN_QUOTA = "0";
     process.env.RATE_LIMIT = "abc";
     assert.equal(getDefaultQuota(), 5);
     assert.equal(getAdminQuota(), 30);
-    assert.equal(getRateLimit(), 3);
+    assert.equal(getRateLimit(), 5);
   });
 
   it("defaults the timezone and reads the EVERYONE switch", () => {

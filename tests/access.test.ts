@@ -83,6 +83,16 @@ describe("whatsapp access control", () => {
     assert.equal(getQuota("whatsapp", "u1", "member", null, day2).quotaLeft, 2);
   });
 
+  it("defaults to five requests per user and platform in a ten-second window", () => {
+    for (let i = 0; i < 5; i += 1) {
+      assert.equal(checkRateLimit("whatsapp", "u1", i * 2_000).allowed, true);
+    }
+    assert.deepEqual(checkRateLimit("whatsapp", "u1", 9_999), { allowed: false, retryAfterSeconds: 1 });
+    assert.equal(checkRateLimit("whatsapp", "u2", 9_999).allowed, true);
+    assert.equal(checkRateLimit("telegram", "u1", 9_999).allowed, true);
+    assert.equal(checkRateLimit("whatsapp", "u1", 10_000).allowed, true);
+  });
+
   it("limits requests within the window", () => {
     setEnv("RATE_LIMIT", "2");
     setEnv("RATE_WINDOW_SECONDS", "60");

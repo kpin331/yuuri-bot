@@ -9,7 +9,7 @@ import { escapeHtml } from "../lib/info.js";
 import { getXp } from "../lib/xp-storage.js";
 import { levelForXp } from "../lib/xp.js";
 
-const TITLE = "Yuuri Bot V1.0✨";
+const TITLE = "Yuuri Bot V1.2.0✨";
 const SUBTITLE = "Daftar perintah yang tersedia";
 const MENU_PHOTO_CAPTION_LIMIT = 900;
 
@@ -25,7 +25,7 @@ interface MenuSection {
 
 const SECTIONS: MenuSection[] = [
   {
-    title: "Umum",
+    title: "📋 Umum",
     items: [
       { command: "start", label: "/start — Sapaan, jumlah command, dan level" },
       { command: "menu", label: "/menu — Tampilkan menu ini" },
@@ -42,7 +42,7 @@ const SECTIONS: MenuSection[] = [
     ],
   },
   {
-    title: "Game",
+    title: "🎮 Game",
     items: [
       { command: "tebakkata", label: "/tebakkata (COMING SOON)" },
       { command: "rpg", label: "/rpg Petualangan taktis (beta)" },
@@ -52,7 +52,7 @@ const SECTIONS: MenuSection[] = [
     ],
   },
   {
-    title: "Stiker",
+    title: "🏷️ Stiker",
     items: [
       { command: "s", label: "/s — Balas gambar atau video untuk menjadikannya stiker" },
       { command: "smeme", label: "/smeme — Tambahkan teks meme pada gambar atau stiker (atas | bawah)" },
@@ -60,7 +60,7 @@ const SECTIONS: MenuSection[] = [
     ],
   },
   {
-    title: "Alat",
+    title: "🛠️ Alat",
     items: [
       { command: "qr", label: "/qr — Buat kode QR atau baca QR dari gambar" },
       { command: "roll", label: "/roll [NdS] — Lempar dadu" },
@@ -74,14 +74,14 @@ const SECTIONS: MenuSection[] = [
     ],
   },
   {
-    title: "Multimedia",
+    title: "🎬 Multimedia",
     items: [
       { command: "play", label: "/play — Cari lagu atau video dan unduh dari YouTube" },
       { command: "brat", label: "/brat <teks> — Buat gambar atau animasi brat" },
     ],
   },
   {
-    title: "Kasino virtual",
+    title: "🎲 Kasino virtual",
     items: [
       { command: "slot", label: "/slot <taruhan> — Main slot virtual" },
       { command: "coinflip", label: "/coinflip <taruhan> cara|angka — Lempar koin" },
@@ -90,7 +90,7 @@ const SECTIONS: MenuSection[] = [
     ],
   },
   {
-    title: "Keuangan virtual",
+    title: "💰 Keuangan virtual",
     items: [
       { command: "tukar", label: "/tukar [jumlah Point 1-50] - Tukar Point menjadi saldo wallet" },
       { command: "bank", label: "/bank [deposit|tarik jumlah] - Kelola saldo bank virtual" },
@@ -100,7 +100,7 @@ const SECTIONS: MenuSection[] = [
     ],
   },
   {
-    title: "Pengunduh",
+    title: "📥 Pengunduh",
     items: [
       { command: "dl", label: "/dl — Unduh media dari tautan yang didukung" },
       { command: "ig", label: "/ig — Unduh media dari Instagram" },
@@ -109,14 +109,14 @@ const SECTIONS: MenuSection[] = [
     ],
   },
   {
-    title: "Pencarian Gambar",
+    title: "🖼️ Pencarian Gambar",
     items: [
       { command: "pin", label: "/pin — Cari gambar Pinterest (kata kunci atau tautan)" },
       { command: "pixiv", label: "/pixiv — Cari ilustrasi Pixiv; !pixiv nsfw true|false (pemilik)" },
     ],
   },
   {
-    title: "Moderasi",
+    title: "🛡️ Moderasi",
     items: [
       { command: "ban", label: "/ban — Blokir pengguna (admin)" },
       { command: "bangroup", label: "/bangroup — Blokir dan hapus pesan di grup (admin)" },
@@ -146,7 +146,7 @@ export function buildMenu(): string {
   for (const [index, section] of SECTIONS.entries()) {
     lines.push("", ...(index > 0 ? ["================"] : []), `<b>&lt;${section.title}&gt;</b>`, ...section.items.map(renderItem));
   }
-  lines.push("", "================", "<b>&lt;Sistem&gt;</b>", ...FOOTER);
+  lines.push("", "================", "<b>&lt;⚙️ Sistem&gt;</b>", ...FOOTER);
   return lines.join("\n");
 }
 

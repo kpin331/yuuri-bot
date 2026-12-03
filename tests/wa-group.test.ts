@@ -100,7 +100,7 @@ describe("whatsapp group allowlist", () => {
     await handleIncoming(message);
 
     assert.equal(sock.contents[0]?.text, "siap,pak");
-    assert.ok(sock.contents.some((content) => content.text?.includes("Yuuri Bot V1.0")));
+    assert.ok(sock.contents.some((content) => content.text?.includes("Yuuri Bot V1.2.0")));
   });
 
   it("does not take over a sentence containing Jarvis", async () => {
