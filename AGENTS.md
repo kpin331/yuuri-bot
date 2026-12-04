@@ -53,6 +53,22 @@ When finished, give a short report with:
 - Read-only git commands are fine (`git status`, `git diff`, `git log`).
 - Never run destructive git commands (`git reset --hard`, `git clean`, force push, branch deletion).
 
+## 7. DeepSeek models must read and apply antislop
+
+This rule applies to every model whose name or model ID contains "DeepSeek" (case-insensitive), including subagents and background jobs. Other models still follow the antislop block below when a task touches UI, copy, layout, or comments.
+
+1. At the start of every session, read the core skill: `.codex/skills/antislop/SKILL.md`.
+2. Before working on a specific area, read the matching skill:
+   - Copy, menu labels, bot replies, error messages, README: `.codex/skills/antislop-copywriting/SKILL.md`
+   - Code comments: `.codex/skills/antislop-code/SKILL.md`
+   - People, accessibility, contrast: `.codex/skills/antislop-human/SKILL.md`
+   - Mobile and responsive layout: `.codex/skills/antislop-layoutmobile/SKILL.md`
+   - UI and visual work: the core skill plus any `antislop-ui` skill your agent provides.
+3. Resolve the mode in the strict order from the core skill: explicit session instruction, then the global settings file (`%APPDATA%\antislop\settings.json` on Windows, `~/.config/antislop/settings.json` on Linux and macOS), then ask. Announce the active mode once, following the core skill's notice placement rules.
+4. Apply the rules to every file you write, including bot replies, menu text, documentation, and code comments. Do not limit antislop to web UI work.
+5. Run the Delivery Gate from the core skill before reporting the work as done. If the gate fails, fix the issue first.
+6. If a skill file is missing, say so in the final report and fall back to the core skill only.
+
 <!-- antislop:start -->
 ## antislop
 For UI, copy, people, mobile layout, or code comments work, read these installed skill files directly (use these paths even if a same-named global skill exists):
