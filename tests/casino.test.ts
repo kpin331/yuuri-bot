@@ -44,7 +44,7 @@ describe("virtual casino and points", () => {
     }
   });
 
-  it("credits slot wins, debits losses, and rejects stakes above the cap", () => {
+  it("credits slot wins, debits losses, and accepts stakes above the old cap", () => {
     const original = Math.random;
     try {
       const starting = getWallet("slot-user")?.balance ?? 0;
@@ -62,23 +62,26 @@ describe("virtual casino and points", () => {
       assert.equal(getWallet("slot-user")?.balance, beforeLoss - 100);
 
       changeBalance("slot-user", 1_000_000_000);
-      assert.match(validateCasino("slot", "100000000", "slot-user") ?? "", /Rp50\.000\.000/);
+      assert.equal(validateCasino("slot", "100000000", "slot-user"), null);
     } finally {
       Math.random = original;
     }
   });
 
-  it("enforces inclusive bet bounds on every game without changing balances", () => {
+  it("enforces the minimum bet without a maximum cap", () => {
     for (const game of ["slot", "coin", "roulette", "blackjack"] as const) {
       const suffix = game === "coin" ? " cara" : game === "roulette" ? " 0" : "";
       changeBalance(game, 100_000_000);
-      for (const bet of [100, 50_000_000]) assert.equal(validateCasino(game, `${bet}${suffix}`, game), null);
-      for (const bet of [99, 50_000_001]) {
-        const before = getWallet(game);
-        assert.match(playCasino(game, `${bet}${suffix}`, game), /Rp100.*Rp50\.000\.000/);
-        assert.deepEqual(getWallet(game), before);
-        assert.equal(getBlackjack(game), null);
+      for (const bet of [100, 50_000_001, 100_000_000]) {
+        assert.equal(validateCasino(game, `${bet}${suffix}`, game), null);
       }
+      const before = getWallet(game);
+      assert.match(playCasino(game, `99${suffix}`, game), /Rp100/);
+      assert.deepEqual(getWallet(game), before);
+      assert.equal(getBlackjack(game), null);
+      assert.match(playCasino(game, `100100001${suffix}`, game), /Saldo tidak cukup/);
+      assert.deepEqual(getWallet(game), before);
+      assert.equal(getBlackjack(game), null);
     }
   });
 
@@ -162,17 +165,19 @@ describe("virtual casino and points", () => {
     } finally { Math.random = original; }
   });
 
-  it("settles the maximum roulette bet and documents limits without probability labels", () => {
+  it("settles roulette bets above the old cap and documents the rule without probability labels", () => {
     const original = Math.random;
     try {
-      changeBalance("max", 50_000_000);
+      changeBalance("max", 100_000_000);
       Math.random = () => 0;
-      playCasino("roulette", "50000000 0", "max");
-      assert.equal(getWallet("max")!.balance, 1_800_100_000);
+      playCasino("roulette", "100000000 0", "max");
+      assert.equal(getWallet("max")!.balance, 3_600_100_000);
       for (const platform of ["telegram", "whatsapp"] as const) {
         for (const game of ["slot", "coin", "roulette", "blackjack"]) {
-          assert.match(formatCommandHelp(game, platform), /Rp100[\s\S]*Rp50\.000\.000/);
-          assert.doesNotMatch(formatCommandHelp(game, platform), /common|55%|65%/i);
+          const help = formatCommandHelp(game, platform);
+          assert.match(help, /Rp100[\s\S]*tanpa batas maksimum/i);
+          assert.doesNotMatch(help, /Rp50\.000\.000/);
+          assert.doesNotMatch(help, /common|55%|65%/i);
         }
       }
     } finally { Math.random = original; }

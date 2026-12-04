@@ -2,7 +2,6 @@ import { changeBalance, clearBlackjack, getBlackjack, getWallet, saveBlackjack, 
 
 export type CasinoGame = "slot" | "coin" | "roulette" | "blackjack";
 export const MIN_CASINO_BET = 100;
-export const MAX_CASINO_BET = 50_000_000;
 export const CASINO_WIN_CHANCE = 0.55;
 export function rollCasinoWin(): boolean { return Math.random() < CASINO_WIN_CHANCE; }
 const BET = /^[1-9]\d*$/;
@@ -28,7 +27,7 @@ export function validateCasino(game: CasinoGame, args: string, userId: string): 
   if (!BET.test(parts[0] ?? "")) return `Format: .${game} <taruhan>${game === "coin" ? " cara|angka" : game === "roulette" ? " merah|hitam|0-36" : ""}`;
   const bet = Number(parts[0]);
   if (!Number.isSafeInteger(bet)) return "Taruhan harus berupa angka yang masih aman untuk dihitung.";
-  if (bet < MIN_CASINO_BET || bet > MAX_CASINO_BET) return `Taruhan minimal ${money(MIN_CASINO_BET)} dan maksimal ${money(MAX_CASINO_BET)}.`;
+  if (bet < MIN_CASINO_BET) return `Taruhan minimal ${money(MIN_CASINO_BET)}.`;
   if (bet > wallet.balance) return `⚠️ Saldo tidak cukup. Saldo saat ini ${money(wallet.balance)}.`;
   const maxMultiplier = game === "roulette" ? 36 : game === "blackjack" ? 2.5 : game === "slot" ? 5 : 2;
   const maxPayout = Math.floor(bet * maxMultiplier);
