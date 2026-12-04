@@ -3,9 +3,9 @@ import { afterEach, describe, it } from "node:test";
 import { createCipheriv } from "node:crypto";
 import { getMediaKeys } from "@whiskeysockets/baileys";
 import { closeDatabase, initDatabase } from "../src/lib/db.js";
-import { findCommand } from "../src/platform/whatsapp/commands/index.js";
+import { allCommands, findCommand } from "../src/platform/whatsapp/commands/index.js";
 import { configureRuntime, runtimeOptions } from "../src/lib/runtime.js";
-import { menuCommand, startCommand } from "../src/platform/whatsapp/commands/menu.js";
+import { buildMenu, menuCommand, startCommand } from "../src/platform/whatsapp/commands/menu.js";
 import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
 
 interface Sent {
@@ -122,18 +122,47 @@ describe("whatsapp menu", () => {
     assert.match(financeMenu, /\.tf <target> <jumlah> .*Transfer saldo wallet/);
     assert.match(financeMenu, /\.pinjam <jumlah> .*Pinjaman virtual, bunga 10%/);
     assert.ok(financeMenu.includes(".lunas - Lunasi semua pinjaman aktif"));
+    assert.match(financeMenu, /\$addmoney <target> <jumlah>/);
     assert.doesNotMatch(menu.slice(0, financeStart), /\.tf |\.pinjam |\.lunas/);
+
+    const stickerStart = menu.indexOf("<🏷️ Stiker>");
+    const stickerEnd = menu.indexOf("<🤖 AI & Persona>", stickerStart);
+    const stickerMenu = menu.slice(stickerStart, stickerEnd);
+    assert.match(stickerMenu, /\$stickeradd <nama> \| <deskripsi>/);
+    assert.match(stickerMenu, /\$stickerremove <nama>/);
+
+    const aiStart = menu.indexOf("<🤖 AI & Persona>");
+    const aiEnd = menu.indexOf("<🎬 Multimedia>", aiStart);
+    const aiMenu = menu.slice(aiStart, aiEnd);
+    assert.match(aiMenu, /!ai on\|off/);
+    assert.match(aiMenu, /\$aireset global\|private/);
+    assert.match(aiMenu, /\$add-personality <nama>/);
+    assert.match(aiMenu, /\$switch-personality <nama>/);
+    assert.ok(menu.includes("$SHELL -E pause|resume|SetQuota <angka>|secret"));
     assert.ok(menu.includes("$addmoney <target> <jumlah>"));
     assert.ok(menu.includes("$bc <pesan>"));
     assert.ok(menu.includes("#git"));
     for (const title of [
-      "📋 Umum", "🎮 Game", "🏷️ Stiker", "🛠️ Alat", "🎬 Multimedia",
+      "📋 Umum", "🎮 Game", "🏷️ Stiker", "🤖 AI & Persona", "🛠️ Alat", "🎬 Multimedia",
       "🎲 Kasino virtual", "💰 Keuangan virtual", "📥 Pengunduh", "🖼️ Pencarian Gambar", "🛡️ Moderasi", "⚙️ Sistem",
     ]) {
       assert.ok(menu.includes(`<${title}>`), title);
     }
     assert.ok(menu.includes("================"));
     assert.ok(menu.split("\n").some((line) => line.startsWith("- .menu")));
+  });
+
+  it("lists every registered command somewhere in the menu", () => {
+    const tokens = new Set(
+      buildMenu()
+        .split("\n")
+        .filter((line) => line.startsWith("- "))
+        .map((line) => /^- [^\w#]*([\w#-]+)/.exec(line)?.[1]?.toLowerCase())
+        .filter((token): token is string => Boolean(token)),
+    );
+    for (const command of allCommands()) {
+      assert.ok(tokens.has(command.name.toLowerCase()), `${command.name} is missing from the menu`);
+    }
   });
 
   it("falls back to a text menu when no profile picture is available", async () => {

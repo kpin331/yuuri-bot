@@ -17,6 +17,7 @@ const SUBTITLE = "Daftar perintah yang tersedia";
 interface Item {
   name: string;
   label: string;
+  ownerOnly?: boolean;
 }
 
 interface Section {
@@ -62,6 +63,17 @@ function sections(): Section[] {
         { name: "smeme", label: `${p}smeme — Ubah gambar atau stiker menjadi meme (atas | bawah)` },
         { name: "toimg", label: `${p}toimg — Balas stiker untuk mengubahnya menjadi PNG` },
         { name: "tovid", label: `${p}tovid — Balas stiker untuk mengubahnya menjadi video MP4` },
+        { name: "stickeradd", ownerOnly: true, label: `$stickeradd <nama> | <deskripsi> - Daftarkan stiker ke katalog AI (pemilik)` },
+        { name: "stickerremove", ownerOnly: true, label: `$stickerremove <nama> - Hapus stiker dari katalog AI (pemilik)` },
+      ],
+    },
+    {
+      title: "🤖 AI & Persona",
+      items: [
+        { name: "ai", label: `!ai on|off - Aktifkan atau nonaktifkan balasan AI (admin)` },
+        { name: "aireset", ownerOnly: true, label: `$aireset global|private - Hapus riwayat percakapan AI (pemilik)` },
+        { name: "add-personality", ownerOnly: true, label: `$add-personality <nama> | <instruksi> - Simpan persona dari teks atau file .md (pemilik)` },
+        { name: "switch-personality", ownerOnly: true, label: `$switch-personality <nama> - Aktifkan persona dan reset riwayat AI (pemilik)` },
       ],
     },
     {
@@ -102,6 +114,7 @@ function sections(): Section[] {
         { name: "tf", label: `${p}tf <target> <jumlah> - Transfer saldo wallet` },
         { name: "pinjam", label: `${p}pinjam <jumlah> - Pinjaman virtual, bunga 10%` },
         { name: "lunas", label: `${p}lunas - Lunasi semua pinjaman aktif` },
+        { name: "addmoney", ownerOnly: true, label: `$addmoney <target> <jumlah> - Tambah saldo wallet (pemilik)` },
       ],
     },
     {
@@ -147,9 +160,9 @@ export function buildMenu(): string {
     "<⚙️ Sistem>",
     `- ${getCommandPrefix()}picheader — Kirim atau balas foto untuk mengganti gambar menu (pemilik)`,
     "- $purge - Hapus file media di folder Media (khusus pemilik)",
-    "- $addmoney <target> <jumlah> - Tambah saldo wallet (khusus pemilik)",
-    "- $bc <pesan> - Siarkan ke grup ALLOWED_GROUPS (khusus pemilik, chat pribadi)",
     "- $sys — Tampilkan info sistem (khusus pemilik)",
+    "- $SHELL -E pause|resume|SetQuota <angka>|secret - Kontrol bot, kuota, dan foto secret (khusus pemilik)",
+    "- $bc <pesan> - Siarkan ke grup ALLOWED_GROUPS (khusus pemilik, chat pribadi)",
     "- POWERSHELL: {perintah} - Jalankan di sesi baru (khusus pemilik)",
     "- #git - Tinjau perubahan, lalu commit dan push (khusus pemilik)",
     "- !<perintah> on|off — Aktifkan atau nonaktifkan perintah (admin)",
@@ -160,7 +173,7 @@ export function buildMenu(): string {
 
 async function showMenu({ message, role }: CommandContext, starting: boolean): Promise<void> {
     const reply = replyTo(message);
-    const count = sections().flatMap((section) => section.items).filter((item) => !item.label.includes("COMING SOON") && isCommandEnabled(item.name)).length;
+    const count = sections().flatMap((section) => section.items).filter((item) => !item.ownerOnly && !item.label.includes("COMING SOON") && isCommandEnabled(item.name)).length;
     const caption = starting
       ? startMessage(message.name || "teman", count, levelForXp(await getXp("whatsapp", message.chatId, message.userId)))
       : buildMenu();
