@@ -226,6 +226,8 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
   // We use the number-based role for these cheap, offline gates (the group-admin
   // role needs a metadata lookup and cannot be banned anyway).
   const baseRole = resolveRole(message.phone, false);
+  // Development runs are for the owner only, so other users cannot interfere with tests.
+  if (runtimeOptions().dev && baseRole !== "owner") return;
   if (isBotPaused() && !(baseRole === "owner" && isShellResumeCommand(message.text))) return;
 
   if (baseRole === "member" && isWaBanned(message.userId)) {

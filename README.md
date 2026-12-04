@@ -118,7 +118,7 @@ npm run build
 npm start
 ```
 
-Biarkan terminal terbuka. Kirim `.start` dari akun lain ke akun WhatsApp yang ditautkan. Tekan **Ctrl+C** di terminal untuk menghentikan bot. Untuk pengembangan, gunakan `npm run dev` agar proses dimuat ulang saat kode berubah.
+Biarkan terminal terbuka. Kirim `.start` dari akun lain ke akun WhatsApp yang ditautkan. Tekan **Ctrl+C** di terminal untuk menghentikan bot. Untuk pengembangan, gunakan `npm run dev` agar proses dimuat ulang saat kode berubah. Saat memakai `npm run dev`, bot hanya merespons nomor pemilik; admin dan member lain diabaikan.
 
 | Opsi startup | Kegunaan |
 | --- | --- |

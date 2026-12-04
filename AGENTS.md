@@ -55,7 +55,7 @@ When finished, give a short report with:
 
 ## 7. DeepSeek models must read and apply antislop
 
-This rule applies to every model whose name or model ID contains "DeepSeek" (case-insensitive), including subagents and background jobs. Other models still follow the antislop block below when a task touches UI, copy, layout, or comments.
+This rule applies to every model whose name or model ID contains "DeepSeek" (case-insensitive), including subagents and background jobs. If you are not a DeepSeek model, ignore this section only and continue with the rest of this file.
 
 1. At the start of every session, read the core skill: `.codex/skills/antislop/SKILL.md`.
 2. Before working on a specific area, read the matching skill:

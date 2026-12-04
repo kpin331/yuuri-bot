@@ -10,6 +10,7 @@ export interface RuntimeOptions {
   mediaDirectory: string;
   log: boolean;
   changelog: boolean;
+  dev: boolean;
 }
 
 export function parseRuntimeArgs(args: string[]): RuntimeOptions {
@@ -17,6 +18,7 @@ export function parseRuntimeArgs(args: string[]): RuntimeOptions {
   let mediaDirectory = join("D:\\bot", "Media");
   let log = false;
   let changelog = false;
+  let dev = false;
 
   for (let index = 0; index < args.length; index += 1) {
     const arg = args[index];
@@ -31,12 +33,14 @@ export function parseRuntimeArgs(args: string[]): RuntimeOptions {
       log = true;
     } else if (arg === "--changelog") {
       changelog = true;
+    } else if (arg === "--dev") {
+      dev = true;
     } else {
       throw new Error(`Argumen tidak dikenal: ${arg}`);
     }
   }
 
-  return { saveMedia, mediaDirectory, log, changelog };
+  return { saveMedia, mediaDirectory, log, changelog, dev };
 }
 
 let options: RuntimeOptions = {
@@ -44,6 +48,7 @@ let options: RuntimeOptions = {
   mediaDirectory: join("D:\\bot", "Media"),
   log: false,
   changelog: false,
+  dev: false,
 };
 let logReady: Promise<void> = Promise.resolve();
 let consoleWrapped = false;

@@ -42,6 +42,7 @@ describe("runtime options", () => {
       mediaDirectory: join("D:\\bot", "Media"),
       log: false,
       changelog: false,
+      dev: false,
     });
   });
 
@@ -51,6 +52,7 @@ describe("runtime options", () => {
       mediaDirectory: "G:\\Media",
       log: true,
       changelog: false,
+      dev: false,
     });
     assert.equal(parseRuntimeArgs(["-S", "--log"]).mediaDirectory, join("D:\\bot", "Media"));
     assert.deepEqual(parseRuntimeArgs(["-S", "--log", "--changelog"]), {
@@ -58,7 +60,9 @@ describe("runtime options", () => {
       mediaDirectory: join("D:\\bot", "Media"),
       log: true,
       changelog: true,
+      dev: false,
     });
+    assert.equal(parseRuntimeArgs(["--dev"]).dev, true);
   });
 
   it("rejects unsupported options", () => {
@@ -71,7 +75,7 @@ describe("runtime options", () => {
       const input = join(root, "source.jpg");
       const mediaDirectory = join(root, "Media");
       await writeFile(input, Buffer.from("image"));
-      configureRuntime({ saveMedia: true, mediaDirectory, log: false, changelog: false });
+      configureRuntime({ saveMedia: true, mediaDirectory, log: false, changelog: false, dev: false });
       await saveMediaFile(input);
 
       const saved = await readdir(mediaDirectory);
@@ -91,7 +95,7 @@ describe("runtime options", () => {
       await mkdir(nested, { recursive: true });
       await writeFile(join(mediaDirectory, "saved.jpg"), "media");
       await writeFile(join(nested, "nested.txt"), "keep");
-      configureRuntime({ saveMedia: false, mediaDirectory, log: false, changelog: false });
+      configureRuntime({ saveMedia: false, mediaDirectory, log: false, changelog: false, dev: false });
 
       assert.equal(await purgeSavedMedia(), 1);
       assert.deepEqual(await readdir(mediaDirectory), ["keep"]);
@@ -104,7 +108,7 @@ describe("runtime options", () => {
   it("refuses to purge a directory not named Media", async () => {
     const root = await mkdtemp(join(tmpdir(), "yuuri-purge-"));
     try {
-      configureRuntime({ saveMedia: false, mediaDirectory: root, log: false, changelog: false });
+      configureRuntime({ saveMedia: false, mediaDirectory: root, log: false, changelog: false, dev: false });
       await assert.rejects(purgeSavedMedia(), /tidak aman/);
     } finally {
       await rm(root, { recursive: true, force: true });
@@ -115,7 +119,7 @@ describe("runtime options", () => {
     const root = await mkdtemp(join(tmpdir(), "yuuri-log-"));
     try {
       process.chdir(root);
-      configureRuntime({ saveMedia: false, mediaDirectory: join(root, "Media"), log: true, changelog: false });
+      configureRuntime({ saveMedia: false, mediaDirectory: join(root, "Media"), log: true, changelog: false, dev: false });
       writeLog("TEST", "token /bot123:secret Bearer hidden");
       await flushRuntimeLogs();
 
@@ -134,7 +138,7 @@ describe("runtime options", () => {
     try {
       process.chdir(root);
       globalThis.fetch = (async () => new Response("data", { headers: { "content-length": "4" } })) as typeof fetch;
-      configureRuntime({ saveMedia: false, mediaDirectory: join(root, "Media"), log: true, changelog: false });
+      configureRuntime({ saveMedia: false, mediaDirectory: join(root, "Media"), log: true, changelog: false, dev: false });
       await fetch("http://localhost/resource?private=value", { method: "POST", body: "hello" });
       logRuntimeEnvironment({ ffmpeg: true, ytDlp: false });
       await exec(process.execPath, ["-e", "process.stdout.write('ok')"]);
