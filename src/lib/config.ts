@@ -156,7 +156,7 @@ export function isGroupOnly(): boolean {
 // and always yields the "...@g.us" form.
 function normalizeGroupId(value: string): string {
   const trimmed = value.trim();
-  if (trimmed.length === 0) return "";
+  if (!trimmed || trimmed.startsWith("-")) return "";
   return trimmed.endsWith("@g.us") ? trimmed : `${trimmed}@g.us`;
 }
 

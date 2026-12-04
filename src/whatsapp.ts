@@ -1,21 +1,37 @@
-import { getOwnerNumbers, getPairingNumber } from "./lib/config.js";
+import type { WASocket } from "@whiskeysockets/baileys";
+import { getAllowedGroups } from "./lib/config.js";
+import { startLoanReminderScheduler } from "./lib/loans.js";
+import { registerPanelBridge } from "./lib/panel-bridge.js";
 import { connectWhatsApp, type WhatsAppConnection } from "./platform/whatsapp/connection.js";
 import { handleIncoming } from "./platform/whatsapp/router.js";
-import type { WASocket } from "@whiskeysockets/baileys";
 
-// Starts the WhatsApp side of the bot when it is configured. The bot shares its
-// database, quota and command-state with the Telegram side, so both platforms
-// behave the same way.
-export function startWhatsApp(onOpen?: (socket: WASocket) => void): WhatsAppConnection | null {
-  const ownerNumbers = getOwnerNumbers();
-  const pairing = getPairingNumber();
+export function startWhatsApp(connect = connectWhatsApp): WhatsAppConnection {
+  let socket: WASocket | undefined;
+  const connection = connect({ onIncoming: handleIncoming, onOpen: (opened) => { socket = opened; } });
+  const stopReminders = startLoanReminderScheduler({
+    whatsapp: async (userId, text) => {
+      if (!socket?.ws.isOpen) throw new Error("WhatsApp belum tersambung.");
+      const jid = userId.startsWith("lid:") ? `${userId.slice(4)}@lid` : `${userId}@s.whatsapp.net`;
+      await socket.sendMessage(jid, { text });
+    },
+  });
+  const stopPanel = registerPanelBridge({
+    targets: () => getAllowedGroups().map(id => ({
+      platform: "whatsapp", id, ready: !!socket?.ws.isOpen,
+    })),
+    send: async ({ id, text, media }) => {
+      if (!socket?.ws.isOpen) throw new Error("WhatsApp belum tersambung.");
+      if (!media) return socket.sendMessage(id, { text });
+      if (media.mime.startsWith("image/")) return socket.sendMessage(id, { image: { url: media.path }, caption: text });
+      return socket.sendMessage(id, { video: { url: media.path }, mimetype: media.mime, caption: text });
+    },
+  });
 
-  if (ownerNumbers.length === 0 && !pairing) {
-    console.log(
-      "WhatsApp tidak dijalankan: isi OWNER_NUMBER (dan opsional PAIRING_NUMBER) di .env untuk mengaktifkannya.",
-    );
-    return null;
-  }
-
-  return connectWhatsApp({ onIncoming: handleIncoming, onOpen });
+  return {
+    close: async () => {
+      stopReminders();
+      stopPanel();
+      await connection.close();
+    },
+  };
 }

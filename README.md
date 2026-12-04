@@ -1,10 +1,10 @@
 # Yuuri Bot V1.2.0
 
-Yuuri adalah bot Telegram dan WhatsApp untuk membuat stiker, mengunduh media, bermain, dan mengelola grup. Kedua platform berjalan dalam satu proses Node.js. Telegram diperlukan saat startup. WhatsApp bisa ditautkan saat setup atau ditambahkan kemudian.
+Yuuri adalah bot WhatsApp untuk membuat stiker, mengunduh media, bermain, dan mengelola grup.
 
 ## Daftar command dan fungsinya
 
-Untuk nama tanpa awalan di tabel, gunakan `/` di Telegram dan `.` di WhatsApp. Contohnya, kirim `/menu` atau `.menu`. Awalan WhatsApp bisa diubah lewat `COMMAND_PREFIX`. Command khusus admin dan pemilik ditulis dengan awalannya. Untuk melihat argumen dan contoh, kirim `/cara_pakai pin` di Telegram atau `.cara-pakai pin` di WhatsApp.
+Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diubah lewat `COMMAND_PREFIX`. Command admin dan pemilik ditulis dengan awalannya. Kirim `.cara-pakai pin` untuk melihat argumen dan contoh.
 
 ### Menu, pengguna, dan grup
 
@@ -13,7 +13,7 @@ Untuk nama tanpa awalan di tabel, gunakan `/` di Telegram dan `.` di WhatsApp. C
 | `start` | Menyapa pengguna dan menampilkan level serta jumlah command di menu. |
 | `menu`, alias `help` | Menampilkan menu. Pesan `help` juga bisa dikirim tanpa awalan. |
 | `jarvis` | Kirim kata ini tanpa awalan untuk mendapat sapaan dan menu. |
-| `/cara_pakai` · `.cara-pakai` | Menampilkan petunjuk command tertentu. WhatsApp juga menerima `.cara_pakai`. |
+| `.cara-pakai` | Menampilkan petunjuk command tertentu. WhatsApp juga menerima `.cara_pakai`. |
 | `userinfo` | Menampilkan informasi dan statistik pengguna. |
 | `rank` | Menampilkan level dan XP pengguna di grup. |
 | `leaderboard` | Menampilkan peringkat XP grup. |
@@ -25,10 +25,10 @@ Untuk nama tanpa awalan di tabel, gunakan `/` di Telegram dan `.` di WhatsApp. C
 | Command | Fungsi |
 | --- | --- |
 | `s` | Mengubah gambar atau video menjadi stiker. |
-| `.ss` | Membuat stiker bersuara dari video. Khusus WhatsApp. |
+| `.ss` | Membuat stiker bersuara dari video. |
 | `smeme` | Menambahkan teks atas atau bawah pada gambar atau stiker. |
 | `toimg` | Mengubah stiker menjadi gambar PNG. |
-| `.tovid` | Mengubah stiker menjadi video MP4. Khusus WhatsApp. |
+| `.tovid` | Mengubah stiker menjadi video MP4. |
 | `brat` | Membuat gambar atau animasi brat dari teks. |
 | `play` | Mencari lagu atau video di YouTube dan mengirim hasilnya sebagai audio atau video. |
 | `dl` | Mendeteksi platform dari tautan dan mengunduh medianya. |
@@ -41,7 +41,7 @@ Untuk nama tanpa awalan di tabel, gunakan `/` di Telegram dan `.` di WhatsApp. C
 | Command | Fungsi |
 | --- | --- |
 | `qr` | Membuat QR dari teks atau membaca QR dari gambar yang dibalas. |
-| `roll` | Melempar dadu, misalnya `/roll 2d6`. |
+| `roll` | Melempar dadu, misalnya `.roll 2d6`. |
 | `flip` | Melempar koin. |
 | `choose` | Memilih satu dari beberapa opsi yang dipisahkan tanda `\|`. |
 | `calc` | Menghitung ekspresi aritmetika. |
@@ -85,8 +85,6 @@ Command berikut khusus pemilik.
 | `$stickeradd`, `$stickerremove` | Menambahkan atau menghapus stiker dari katalog yang dipakai AI. |
 | `$aireset` | Menghapus riwayat percakapan AI sesuai cakupan yang dipilih. |
 | `$add-personality`, `$switch-personality` | Menyimpan persona AI atau mengaktifkan persona lain. Pergantian persona mereset riwayat AI semua chat. |
-| `/database` | Menjelajahi tabel, menyaring data, dan mengekspor Excel. Khusus Telegram. |
-| `/quota-reset` | Mereset kuota harian semua pengguna. Khusus Telegram. |
 | `$sys` | Menampilkan informasi sistem host bot. |
 | `$purge` | Menghapus file media dari folder penyimpanan media bot. |
 | `$SHELL` | Mengelola jeda bot (`-E pause`, `-E resume`), sisa kuota (`-E SetQuota`), dan pengiriman foto dari `secrets` setelah verifikasi PIN di chat pribadi (`-E secret`). |
@@ -104,19 +102,11 @@ npm ci
 npm run setup
 ```
 
-Pilih **1) Telegram** untuk bot Telegram saja atau **3) Keduanya** untuk menyambungkan Telegram dan WhatsApp. Jika Telegram sudah dikonfigurasi, pilih **2) WhatsApp** untuk menautkan WhatsApp. Setup menyimpan konfigurasi di `.env`.
-
-### Sambungkan Telegram
-
-1. Di Telegram, buka **@BotFather**, kirim `/newbot`, lalu ikuti petunjuk untuk mendapatkan token bot.
-2. Masukkan token saat setup meminta `BOT_TOKEN`. Untuk `OWNER_ID`, masukkan ID numerik akun Telegram milikmu. Kamu bisa melihat ID itu melalui **@userinfobot**.
-3. Pilih siapa yang boleh menggunakan bot saat setup menanyakan `EVERYONE`. Pilih **tidak** jika akses ingin dibatasi ke pemilik dan admin.
-
-### Tautkan WhatsApp (opsional)
+### Tautkan WhatsApp
 
 1. Masukkan nomor WhatsApp pemilik dalam format internasional, misalnya diawali `62` untuk Indonesia. Gunakan angka saja.
-2. Untuk **kode QR**, buka **Perangkat tertaut → Tautkan perangkat** di WhatsApp, lalu pindai QR dari terminal. Untuk **kode penautan**, pilih penautan dengan nomor telepon di WhatsApp dan masukkan kode yang ditampilkan terminal.
-3. Tunggu pesan bahwa login selesai. Sesi tersimpan di `auth/` secara bawaan dan digunakan kembali pada startup berikutnya. Simpan folder sesi dan token di `.env` secara pribadi.
+2. Jika sesi sudah tersimpan, tekan Enter untuk memakainya kembali. Untuk penautan baru dengan **kode QR**, buka **Perangkat tertaut → Tautkan perangkat** di WhatsApp, lalu pindai QR dari terminal. Untuk **kode penautan**, pilih penautan dengan nomor telepon di WhatsApp dan masukkan kode yang ditampilkan terminal.
+3. Tunggu pesan bahwa login selesai. Sesi tersimpan di `auth/` secara bawaan dan digunakan kembali pada startup berikutnya. Simpan folder sesi dan file `.env` secara pribadi.
 
 ## Mulai dan hentikan bot
 
@@ -127,7 +117,7 @@ npm run build
 npm start
 ```
 
-Biarkan terminal terbuka. Kirim `/start` ke bot Telegram atau `.start` dari akun lain ke akun WhatsApp yang ditautkan. Tekan **Ctrl+C** di terminal untuk menghentikan bot. Untuk pengembangan, gunakan `npm run dev` agar proses dimuat ulang saat kode berubah.
+Biarkan terminal terbuka. Kirim `.start` dari akun lain ke akun WhatsApp yang ditautkan. Tekan **Ctrl+C** di terminal untuk menghentikan bot. Untuk pengembangan, gunakan `npm run dev` agar proses dimuat ulang saat kode berubah.
 
 | Opsi startup | Kegunaan |
 | --- | --- |
@@ -136,7 +126,7 @@ Biarkan terminal terbuka. Kirim `/start` ke bot Telegram atau `.start` dari akun
 | `npm start -- --log` | Menulis log bertimestamp ke terminal dan `bot.log`, termasuk ID pengguna/grup yang tersedia serta nama command. |
 | `npm start -- -S --log --changelog` | Menggabungkan opsi. Saat pemilik mengirim `.menu`, bot dapat mengirim `CHANGELOG.txt` ke grup WhatsApp di `ALLOWED_GROUPS`. |
 
-Log jaringan mencatat host tujuan, IP hasil DNS, status, durasi, dan ukuran transfer jika tersedia. IP antarmuka lokal merujuk ke mesin bot. Telegram dan WhatsApp tidak memberikan IP pengirim. Log program eksternal mencatat status keluar dan ukuran output tanpa menyimpan argumen mentah.
+Log jaringan mencatat host tujuan, IP hasil DNS, status, durasi, dan ukuran transfer jika tersedia. IP antarmuka lokal merujuk ke mesin bot. WhatsApp tidak memberikan IP pengirim. Log program eksternal mencatat status keluar dan ukuran output tanpa menyimpan argumen mentah.
 
 ## Kompatibilitas
 

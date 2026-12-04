@@ -186,7 +186,7 @@ describe("group access config", () => {
   });
 
   it("normalizes allowed groups and drops duplicates", () => {
-    process.env.ALLOWED_GROUPS = "1203630@g.us, 98765 ,1203630@g.us";
+    process.env.ALLOWED_GROUPS = "1203630@g.us, 98765 ,1203630@g.us, -10012345";
     assert.deepEqual(getAllowedGroups(), ["1203630@g.us", "98765@g.us"]);
   });
 

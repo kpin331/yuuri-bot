@@ -66,7 +66,7 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
   };
 
   const open = (): void => {
-    if (opening) return;
+    if (stopped || opening) return;
     opening = true;
     if (runtimeOptions().log) {
       trackRuntimeTelemetry(lookupHost("web.whatsapp.com").then((dns) => {
@@ -76,6 +76,7 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
     void (async () => {
       const { state, saveCreds } = await useMultiFileAuthState(getWaAuthDir());
       const { version } = await fetchLatestBaileysVersion();
+      if (stopped) return;
       const pairingNumber = getPairingNumber();
 
       const sock = makeWASocket({
@@ -123,6 +124,7 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
 
       if (pairingNumber && !state.creds.registered) {
         setTimeout(() => {
+          if (stopped || socket !== sock) return;
           sock
             .requestPairingCode(pairingNumber)
             .then((code) => {

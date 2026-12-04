@@ -1,7 +1,7 @@
 {
   "name": "telegram-bot",
   "version": "1.2.0",
-  "description": "A Telegram bot built with grammY",
+  "description": "Yuuri WhatsApp bot",
   "type": "module",
   "main": "dist/index.js",
   "scripts": {
