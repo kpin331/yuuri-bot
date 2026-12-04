@@ -9,6 +9,7 @@ import {
 import qrcode from "qrcode-terminal";
 import { getPairingNumber, getWaAuthDir } from "../../lib/config.js";
 import { lookupHost, runtimeOptions, trackRuntimeTelemetry, writeLog } from "../../lib/runtime.js";
+import { installSoundStickerDecoder } from "./sound-sticker.js";
 import { extractIncoming } from "./message.js";
 import { logger, installSessionLogRedaction } from "./logger.js";
 import type { IncomingMessage } from "./types.js";
@@ -38,6 +39,7 @@ function reasonName(statusCode: number | undefined): string {
 
 export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection {
   installSessionLogRedaction();
+  installSoundStickerDecoder();
 
   let socket: WASocket | null = null;
   let stopped = false;

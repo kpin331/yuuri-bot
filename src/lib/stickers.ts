@@ -333,7 +333,7 @@ export async function stickerToPng(input: string, output: string): Promise<void>
 }
 
 // Converts a still or animated sticker to an MP4 WhatsApp can render inline.
-export async function stickerToMp4(input: string, output: string): Promise<void> {
+export async function stickerToMp4(input: string, output: string, audioPath?: string): Promise<void> {
   const { code, stderr } = await exec(TOOLS.ffmpeg, [
     "-hide_banner",
     "-loglevel",
@@ -341,7 +341,7 @@ export async function stickerToMp4(input: string, output: string): Promise<void>
     "-y",
     "-i",
     input,
-    "-an",
+    ...(audioPath ? ["-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac"] : ["-an"]),
     "-vf",
     "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p",
     "-c:v",

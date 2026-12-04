@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
+import { createCipheriv } from "node:crypto";
+import { getMediaKeys } from "@whiskeysockets/baileys";
+import { closeDatabase, initDatabase } from "../src/lib/db.js";
+import { findCommand } from "../src/platform/whatsapp/commands/index.js";
 import { configureRuntime, runtimeOptions } from "../src/lib/runtime.js";
 import { menuCommand, startCommand } from "../src/platform/whatsapp/commands/menu.js";
 import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
@@ -37,6 +41,34 @@ afterEach(() => {
 });
 
 describe("whatsapp menu", () => {
+  it("uses the owner's saved header before requesting a profile photo", async () => {
+    initDatabase(":memory:");
+    try {
+      assert.equal(findCommand("picheader")?.ownerOnly, true);
+      const photo = Buffer.from("custom header");
+      const mediaKey = Buffer.alloc(32, 1);
+      const { cipherKey, iv } = await getMediaKeys(mediaKey, "image");
+      const cipher = createCipheriv("aes-256-cbc", cipherKey, iv);
+      const encrypted = Buffer.concat([cipher.update(photo), cipher.final(), Buffer.alloc(10)]);
+      globalThis.fetch = async () => new Response(new Uint8Array(encrypted));
+      const sent: Sent[] = [];
+      const message = makeMessage({ sendMessage: async (jid: string, content: Sent["content"]) => { sent.push({ jid, content }); } });
+      const image = { key: { id: "photo" }, message: { imageMessage: { url: "https://example.invalid/image", mediaKey } } };
+      const command = findCommand("picheader")!;
+      for (const quoted of [false, true]) {
+        const input = { ...message, message: quoted ? { key: {}, message: { conversation: ".picheader" } } : image, quoted: quoted ? image : null };
+        await command.run({ message: input, args: "", role: "owner" });
+        assert.ok(sent.some(item => item.content.text?.includes("berhasil diganti")));
+        sent.length = 0;
+      }
+      await menuCommand.run({ message, args: "", role: "member" });
+      assert.equal(sent.length, 1);
+      assert.deepEqual(sent[0]?.content.image, photo);
+      assert.match(sent[0]?.content.caption ?? "", /picheader/);
+    } finally {
+      closeDatabase();
+    }
+  });
   it("keeps the bot photo on start and replaces the menu with a greeting", async () => {
     const sent: Sent[] = [];
     const sock = {

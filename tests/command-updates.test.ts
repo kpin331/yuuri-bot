@@ -58,7 +58,7 @@ it("enforces inclusive transaction bounds without moving funds on rejection", ()
   getWallet("sender");
   getWallet("receiver");
   getDb()!.prepare("UPDATE casino_wallets SET balance=20000000, bank_balance=20000000 WHERE user_id=?").run("sender");
-  for (const amount of [0, 999, 3_000_001, 1000.5]) {
+  for (const amount of [0, 999, 500_000_001, 1000.5]) {
     const before = getWallet("sender");
     assert.equal(transferBank("sender", "deposit", amount).ok, false);
     assert.equal(transferBank("sender", "withdraw", amount).ok, false);
@@ -72,7 +72,13 @@ it("enforces inclusive transaction bounds without moving funds on rejection", ()
     assert.equal(transferWallet("sender", "receiver", amount).ok, true);
     assert.equal(addWalletMoney("sender", amount).ok, true);
   }
-  for (const reply of [bankMessage("sender", "deposit 999", "/"), transferMessage("sender", "receiver", 999), addMoneyMessage("sender", 999)]) {
+  getDb()!.prepare("UPDATE casino_wallets SET balance=500000000 WHERE user_id='sender'").run();
+  assert.match(bankMessage("sender", "deposit 500.000.000", "."), /Berhasil/);
+  assert.match(bankMessage("sender", "tarik 500.000.000", "."), /Berhasil/);
+  assert.match(bankMessage("sender", "deposit 999", "."), /Rp1\.000.*Rp500\.000\.000/);
+  assert.equal(transferWallet("sender", "receiver", 3_000_001).ok, false);
+  assert.equal(addWalletMoney("sender", 3_000_001).ok, false);
+  for (const reply of [transferMessage("sender", "receiver", 999), addMoneyMessage("sender", 999)]) {
     assert.match(reply, /Rp1\.000.*Rp3\.000\.000/);
   }
 });

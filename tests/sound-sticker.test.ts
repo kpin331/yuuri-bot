@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
 import { proto, type WASocket } from "@whiskeysockets/baileys";
 import protobuf from "protobufjs/minimal.js";
 import { makeSoundSticker, makeAnimatedSticker } from "../src/lib/stickers.js";
+import { tovidCommand } from "../src/platform/whatsapp/commands/tovid.js";
+import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
 import { TOOLS } from "../src/lib/tools.js";
-import { relaySoundSticker } from "../src/platform/whatsapp/sound-sticker.js";
+import { installSoundStickerDecoder, relaySoundSticker, stickerAudio } from "../src/platform/whatsapp/sound-sticker.js";
 
 function chunks(webp: Buffer, name: string): Buffer[] {
   const found: Buffer[] = [];
@@ -98,15 +100,21 @@ it(`stretches ${size} to a square and keeps all ${seconds} seconds of animation 
     }
     if (seconds !== 7) return;
 
-    const uploads: string[] = [];
+    const uploads = new Map<string, Buffer>();
+    let quoted: proto.IMessage | undefined;
     const sock = {
       user: { id: "1@s.whatsapp.net" },
-      waUploadToServer: async (_file: string, { mediaType }: { mediaType: string }) => {
-        uploads.push(mediaType);
+      waUploadToServer: async (file: string, { mediaType }: { mediaType: string }) => {
+        uploads.set(mediaType, await readFile(file));
         return { mediaUrl: "https://example.invalid/" + mediaType, directPath: "/" + mediaType };
       },
       relayMessage: async (_jid: string, message: proto.IMessage) => {
-        const wire = protobuf.Reader.create(proto.Message.encode(message).finish());
+        installSoundStickerDecoder();
+        const encoded = proto.Message.encode(message).finish();
+        const decoded = proto.Message.decode(encoded);
+        quoted = decoded;
+        assert.deepEqual(Buffer.from(stickerAudio(decoded.stickerMessage!)!.fileSha256!), createHash("sha256").update(sound).digest());
+        const wire = protobuf.Reader.create(encoded);
         assert.equal(wire.uint32(), (134 << 3) | 2);
         const envelope = protobuf.Reader.create(wire.bytes());
         assert.equal(wire.pos, wire.len);
@@ -132,8 +140,36 @@ it(`stretches ${size} to a square and keeps all ${seconds} seconds of animation 
     };
     const id = await relaySoundSticker({ sock: sock as unknown as WASocket, jid: "2@s.whatsapp.net" }, visual, sound);
     assert.equal(id, "sent");
-    assert.deepEqual(uploads.sort(), ["audio", "sticker"]);
+    assert.deepEqual([...uploads.keys()].sort(), ["audio", "sticker"]);
     assert.equal(proto.Message.StickerMessage.encode({}).finish().length, 0);
+    const mp4 = join(dir, "with-sound.mp4");
+    const originalFetch = globalThis.fetch;
+    let result: Buffer | undefined;
+    try {
+      globalThis.fetch = async url => {
+        const data = uploads.get(new URL(String(url)).pathname.slice(1));
+        assert.ok(data);
+        return new Response(new Uint8Array(data));
+      };
+      const message = {
+        message: { key: { id: "cmd" } }, quoted: { key: { id: "sticker" }, message: quoted },
+        chatId: "2@s.whatsapp.net", sock: {
+          sendMessage: async (_jid: string, content: { video?: Buffer; text?: string }) => {
+            if (content.text) throw new Error(content.text);
+            if (content.video) result = content.video;
+          },
+        },
+      } as unknown as IncomingMessage;
+      await tovidCommand.run({ message, args: "", role: "member" });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    assert.ok(result);
+    await writeFile(mp4, result);
+    const streams = JSON.parse(execFileSync(TOOLS.ffprobe, ["-v", "error", "-show_entries", "stream=codec_name,duration",
+      "-of", "json", mp4], { windowsHide: true, encoding: "utf8" })).streams as { codec_name: string; duration: string }[];
+    assert.deepEqual(streams.map(stream => stream.codec_name), ["h264", "aac"]);
+    assert.ok(streams.every(stream => Math.abs(Number(stream.duration) - seconds) < 0.15));
     await makeAnimatedSticker(input, sticker);
     const ordinaryFrames = chunks(await readFile(sticker), "ANMF");
     assert.ok(Math.abs(ordinaryFrames.reduce((sum, frame) => sum + frame.readUIntLE(12, 3), 0) - 3000) < 100);

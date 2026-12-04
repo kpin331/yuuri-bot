@@ -1,9 +1,11 @@
+import { normalizeMessageContent } from "@whiskeysockets/baileys";
+import { downloadMedia } from "../message.js";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { getAllowedGroups, getCommandPrefix } from "../../../lib/config.js";
-import { isCommandEnabled } from "../../../lib/db.js";
+import { getDb, isCommandEnabled } from "../../../lib/db.js";
 import { runtimeOptions } from "../../../lib/runtime.js";
-import { replyTo, sendImage, sendText } from "../reply.js";
+import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
 import type { CommandContext, WaCommand } from "../types.js";
 import { startMessage } from "../../../lib/start-message.js";
 import { getXp } from "../../../lib/xp-storage.js";
@@ -143,6 +145,7 @@ export function buildMenu(): string {
     "",
     "================",
     "<⚙️ Sistem>",
+    `- ${getCommandPrefix()}picheader — Kirim atau balas foto untuk mengganti gambar menu (pemilik)`,
     "- $purge - Hapus file media di folder Media (khusus pemilik)",
     "- $addmoney <target> <jumlah> - Tambah saldo wallet (khusus pemilik)",
     "- $bc <pesan> - Siarkan ke grup ALLOWED_GROUPS (khusus pemilik, chat pribadi)",
@@ -178,8 +181,13 @@ async function showMenu({ message, role }: CommandContext, starting: boolean): P
       }
     }
 
-    // Show the bot's own profile picture as the menu header, like Telegram does,
-    // falling back to a plain text menu when no picture is available.
+    if (!starting) {
+      const photo = getDb()?.prepare("SELECT value FROM bot_settings WHERE name='wa_menu_header'").get()?.value;
+      if (photo instanceof Uint8Array) {
+        await sendImage(reply, Buffer.from(photo), caption);
+        return;
+      }
+    }
     try {
       const self = message.sock.user?.id;
       const url = self ? await message.sock.profilePictureUrl(self, "image") : undefined;
@@ -196,6 +204,28 @@ async function showMenu({ message, role }: CommandContext, starting: boolean): P
 
     await sendText(reply, caption);
 }
+
+export const picHeaderCommand: WaCommand = {
+  name: "picheader",
+  ownerOnly: true,
+  free: true,
+  run: async ({ message }) => {
+    const reply = replyTo(message);
+    const source = normalizeMessageContent(message.message.message)?.imageMessage ? message.message : message.quoted;
+    if (!source || !normalizeMessageContent(source.message)?.imageMessage) {
+      await sendText(reply, `Kirim atau balas foto dengan ${getCommandPrefix()}picheader.`);
+      return;
+    }
+    await withProcessingReaction(message, async () => {
+      const db = getDb();
+      if (!db) throw new Error("Penyimpanan belum siap.");
+      const photo = await downloadMedia(source, message.sock);
+      if (!photo.length) throw new Error("Foto kosong.");
+      db.prepare("INSERT INTO bot_settings(name,value) VALUES('wa_menu_header',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value").run(photo);
+      await sendText(reply, "Foto menu berhasil diganti.");
+    });
+  },
+};
 
 export const menuCommand: WaCommand = {
   name: "menu",

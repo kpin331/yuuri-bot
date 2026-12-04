@@ -1,8 +1,53 @@
 import { generateWAMessageFromContent, prepareWAMessageMedia, proto } from "@whiskeysockets/baileys";
+import protobuf from "protobufjs/minimal.js";
 import type { ReplyTarget } from "./reply.js";
 
 const audioBySticker = new WeakMap<proto.Message.IStickerMessage, Uint8Array>();
 let installed = false;
+let decoderInstalled = false;
+
+// rc14 skips these two fields, including when decoding a sticker inside a quoted message.
+function embeddedField(bytes: Uint8Array, field: number): Uint8Array | undefined {
+  const reader = protobuf.Reader.create(bytes);
+  while (reader.pos < reader.len) {
+    const tag = reader.uint32();
+    if (tag === field * 8 + 2) return reader.bytes();
+    reader.skipType(tag & 7);
+  }
+}
+
+export function installSoundStickerDecoder(): void {
+  if (decoderInstalled) return;
+  const decodeSticker = proto.Message.StickerMessage.decode;
+  proto.Message.StickerMessage.decode = (input, length) => {
+    const reader = input instanceof Uint8Array ? protobuf.Reader.create(input) : input;
+    const start = reader.pos;
+    const sticker = decodeSticker(reader, length);
+    const audio = embeddedField(reader.buf.subarray(start, reader.pos), 26);
+    if (audio) audioBySticker.set(sticker, audio);
+    return sticker;
+  };
+  const decodeMessage = proto.Message.decode;
+  proto.Message.decode = (input, length) => {
+    const reader = input instanceof Uint8Array ? protobuf.Reader.create(input) : input;
+    const start = reader.pos;
+    const message = decodeMessage(reader, length);
+    if (!message.stickerMessage) {
+      const envelope = embeddedField(reader.buf.subarray(start, reader.pos), 134);
+      if (envelope) {
+        const inner = proto.Message.FutureProofMessage.decode(envelope).message;
+        if (inner?.stickerMessage) message.stickerMessage = inner.stickerMessage;
+      }
+    }
+    return message;
+  };
+  decoderInstalled = true;
+}
+
+export function stickerAudio(sticker: proto.Message.IStickerMessage): proto.Message.IAudioMessage | undefined {
+  const bytes = audioBySticker.get(sticker);
+  return bytes && proto.Message.AudioMessage.decode(bytes);
+}
 
 export function attachStickerAudio(sticker: proto.Message.IStickerMessage, audio: proto.Message.IAudioMessage): void {
   if (!installed) {

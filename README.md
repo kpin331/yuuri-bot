@@ -28,7 +28,7 @@ Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diu
 | `.ss` | Membuat stiker bersuara dari video. |
 | `smeme` | Menambahkan teks atas atau bawah pada gambar atau stiker. |
 | `toimg` | Mengubah stiker menjadi gambar PNG. |
-| `.tovid` | Mengubah stiker menjadi video MP4. |
+| `.tovid` | Mengubah stiker menjadi MP4, termasuk suara jika tersedia. |
 | `brat` | Membuat gambar atau animasi brat dari teks. |
 | `play` | Mencari lagu atau video di YouTube dan mengirim hasilnya sebagai audio atau video. |
 | `dl` | Mendeteksi platform dari tautan dan mengunduh medianya. |
@@ -80,6 +80,7 @@ Command berikut khusus pemilik.
 
 | Command | Fungsi |
 | --- | --- |
+| `.picheader` | Mengganti gambar menu. Kirim foto dengan caption `.picheader` atau balas foto dengan command ini. |
 | `$bc`, alias `$broadcast` | Menyiarkan pesan dari chat pribadi ke grup di `ALLOWED_GROUPS`. |
 | `$addmoney` | Menambah saldo virtual pengguna. |
 | `$stickeradd`, `$stickerremove` | Menambahkan atau menghapus stiker dari katalog yang dipakai AI. |
