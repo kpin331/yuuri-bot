@@ -23,6 +23,29 @@ function chunks(webp: Buffer, name: string): Buffer[] {
 
 const metadata = { packId: "test", packName: "test", publisher: "test" };
 
+it("compresses high-detail footage to 1 MB at 15 fps", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "ss-fps-"));
+  try {
+    const input = join(dir, "noisy.mkv");
+    execFileSync(TOOLS.ffmpeg, ["-v", "error", "-f", "lavfi", "-i",
+      "testsrc2=s=512x512:r=15,noise=alls=65:allf=t+u", "-f", "lavfi", "-i", "sine",
+      "-t", "2", "-c:v", "ffv1", "-c:a", "pcm_s16le", input], { windowsHide: true });
+    const { sticker } = await makeSoundSticker(input, join(dir, "sticker.webp"), join(dir, "audio.ogg"), metadata);
+    assert.ok(sticker.length <= 1024 * 1024);
+    const frames = chunks(sticker, "ANMF");
+    assert.equal(frames.length, 30);
+    for (const frame of frames) {
+      const durationMs = frame.readUIntLE(12, 3);
+      assert.ok(durationMs === 66 || durationMs === 67, `frame lasted ${durationMs}ms`);
+    }
+    const canvas = chunks(sticker, "VP8X")[0]!;
+    assert.equal(canvas.readUIntLE(4, 3) + 1, 512);
+    assert.equal(canvas.readUIntLE(7, 3) + 1, 512);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 for (const [size, seconds] of [["64x96", 2], ["96x64", 7], ["64x96", 12]] as const) {
 it(`stretches ${size} to a square and keeps all ${seconds} seconds of animation and sound`, async () => {
   const dir = await mkdtemp(join(tmpdir(), "ss-test-"));
@@ -64,6 +87,15 @@ it(`stretches ${size} to a square and keeps all ${seconds} seconds of animation 
     assert.equal(jsonOffset + exif.readUInt32BE(14), exif.length);
     assert.equal(JSON.parse(exif.subarray(jsonOffset).toString())["sound-sha256"],
       createHash("sha256").update(sound).digest("base64"));
+    if (seconds === 2) {
+      const paddedPack = { ...metadata, packName: "x".repeat(500 * 1024) };
+      const larger = await makeSoundSticker(input, sticker, audio, paddedPack);
+      assert.ok(larger.sticker.length > 500 * 1024 && larger.sticker.length <= 1024 * 1024);
+      await assert.rejects(
+        makeSoundSticker(input, sticker, audio, { ...metadata, packName: "x".repeat(1024 * 1024) }),
+        /Stiker durasi penuh melebihi 1 MB/,
+      );
+    }
     if (seconds !== 7) return;
 
     const uploads: string[] = [];

@@ -25,6 +25,23 @@ export function replyTo(message: IncomingMessage): ReplyTarget {
   return { sock: message.sock, jid: message.chatId, quoted: message.message };
 }
 
+export async function withProcessingReaction(message: IncomingMessage, work: () => Promise<void | false>): Promise<void> {
+  const react = async (text: string): Promise<void> => {
+    const key = message.message.key;
+    if (key?.id) {
+      await message.sock.sendMessage(message.chatId, { react: { text, key } }).catch(() => undefined);
+    }
+  };
+
+  await react("⌛");
+  let completed = false;
+  try {
+    completed = (await work()) !== false;
+  } finally {
+    await react(completed ? "✔️" : "❌");
+  }
+}
+
 async function send(target: ReplyTarget, content: AnyMessageContent): Promise<void> {
   const result = await target.sock.sendMessage(
     target.jid,

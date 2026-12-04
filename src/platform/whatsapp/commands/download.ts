@@ -14,7 +14,7 @@ import {
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
 import { extractText } from "../message.js";
-import { replyTo, sendMediaFile, sendText } from "../reply.js";
+import { replyTo, sendMediaFile, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 import { normalizeWaDownloadVideo, parseWaDownload } from "../../../lib/wa-download-video.js";
 
@@ -33,42 +33,48 @@ async function runDownload(
   }
 
   const resolved = options.platform;
-  await sendText(reply, "Sedang mengunduh…");
+  await withProcessingReaction(message, async () => {
+    await sendText(reply, "Sedang mengunduh…");
 
-  const dir = await makeTempDir("wa-dl");
-  try {
-    if (!(await hasFreeSpace(dir, MAX_UPLOAD_BYTES))) {
-      await sendText(reply, "Ruang penyimpanan tidak cukup untuk mengunduh.");
-      return;
-    }
-
-    const files = await download(url, resolved, dir);
-    if (files.length === 0) {
-      await sendText(reply, "Tidak ditemukan media yang dapat diunduh dari tautan itu.");
-      return;
-    }
-
-    const infos = await collectInfos(dir);
-
-    for (const file of files) {
-      const prepared = file.kind === "video" && options.resolution !== null
-        ? await normalizeWaDownloadVideo(file, dir, options.resolution)
-        : file;
-      if (exceedsUploadLimit(prepared.size)) {
-        await sendText(reply, uploadLimitError(prepared.size));
-        continue;
+    const dir = await makeTempDir("wa-dl");
+    try {
+      if (!(await hasFreeSpace(dir, MAX_UPLOAD_BYTES))) {
+        await sendText(reply, "Ruang penyimpanan tidak cukup untuk mengunduh.");
+        return false;
       }
 
-      const info = parseInfo(infos.get(mediaKey(file.path)));
-      const caption = formatInfo(info);
-      await sendMediaFile(reply, prepared, caption ? htmlToWhatsApp(caption) : undefined);
+      const files = await download(url, resolved, dir);
+      if (files.length === 0) {
+        await sendText(reply, "Tidak ditemukan media yang dapat diunduh dari tautan itu.");
+        return false;
+      }
+
+      const infos = await collectInfos(dir);
+
+      let sent = false;
+      for (const file of files) {
+        const prepared = file.kind === "video" && options.resolution !== null
+          ? await normalizeWaDownloadVideo(file, dir, options.resolution)
+          : file;
+        if (exceedsUploadLimit(prepared.size)) {
+          await sendText(reply, uploadLimitError(prepared.size));
+          continue;
+        }
+
+        const info = parseInfo(infos.get(mediaKey(file.path)));
+        const caption = formatInfo(info);
+        await sendMediaFile(reply, prepared, caption ? htmlToWhatsApp(caption) : undefined);
+        sent = true;
+      }
+      if (!sent) return false;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      await sendText(reply, `Pengunduhan gagal: ${reason}`);
+      return false;
+    } finally {
+      await removeDir(dir);
     }
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    await sendText(reply, `Pengunduhan gagal: ${reason}`);
-  } finally {
-    await removeDir(dir);
-  }
+  });
 }
 
 function makeDownloadCommand(name: string, platform: Platform | null): WaCommand {

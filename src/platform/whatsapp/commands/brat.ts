@@ -11,28 +11,31 @@ import {
 import { getCommandPrefix } from "../../../lib/config.js";
 import { isCommandEnabled } from "../../../lib/db.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
-import { replyTo, sendImage, sendLoopVideo, sendText } from "../reply.js";
+import { replyTo, sendImage, sendLoopVideo, sendText, withProcessingReaction } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
 export const bratStore = new BratSessionStore();
 
 async function deliver(message: IncomingMessage, session: BratSession, format: BratFormat): Promise<void> {
   const reply = replyTo(message);
-  const dir = await makeTempDir("brat");
-  try {
-    const path = await renderBrat({ text: session.text, format, workDir: dir });
-    const buffer = await readFile(path);
-    if (format === "static") {
-      await sendImage(reply, buffer, undefined, "brat.png");
-    } else {
-      await sendLoopVideo(reply, buffer, undefined, "brat.mp4");
+  await withProcessingReaction(message, async () => {
+    const dir = await makeTempDir("brat");
+    try {
+      const path = await renderBrat({ text: session.text, format, workDir: dir });
+      const buffer = await readFile(path);
+      if (format === "static") {
+        await sendImage(reply, buffer, undefined, "brat.png");
+      } else {
+        await sendLoopVideo(reply, buffer, undefined, "brat.mp4");
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      await sendText(reply, `Gagal membuat brat: ${reason}`);
+      return false;
+    } finally {
+      await removeDir(dir);
     }
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    await sendText(reply, `Gagal membuat brat: ${reason}`);
-  } finally {
-    await removeDir(dir);
-  }
+  });
 }
 
 export const bratCommand: WaCommand = {

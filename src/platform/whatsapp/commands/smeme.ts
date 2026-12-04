@@ -8,7 +8,7 @@ import {
 } from "../../../lib/stickers.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { downloadMedia, mediaSourceOf } from "../message.js";
-import { replyTo, sendSticker, sendText } from "../reply.js";
+import { replyTo, sendSticker, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 import { PACK_AUTHOR, PACK_ID, PACK_NAME } from "./sticker.js";
 
@@ -35,37 +35,40 @@ export const smemeCommand: WaCommand = {
       return;
     }
 
-    const dir = await makeTempDir("wa-smeme");
-    try {
-      const inputBuffer = await downloadMedia(source, message.sock);
-      const input = join(dir, `input${media.ext}`);
-      const meme = join(dir, media.kind === "image" ? "meme.png" : "meme.mp4");
-      const output = join(dir, "sticker.webp");
-      await writeFile(input, inputBuffer);
+    await withProcessingReaction(message, async () => {
+      const dir = await makeTempDir("wa-smeme");
+      try {
+        const inputBuffer = await downloadMedia(source, message.sock);
+        const input = join(dir, `input${media.ext}`);
+        const meme = join(dir, media.kind === "image" ? "meme.png" : "meme.mp4");
+        const output = join(dir, "sticker.webp");
+        await writeFile(input, inputBuffer);
 
-      await renderMeme(input, meme, { ...text, kind: media.kind });
+        await renderMeme(input, meme, { ...text, kind: media.kind });
 
-      if (media.kind === "image") {
-        await makeStaticSticker(meme, output);
-      } else {
-        await makeAnimatedSticker(meme, output);
+        if (media.kind === "image") {
+          await makeStaticSticker(meme, output);
+        } else {
+          await makeAnimatedSticker(meme, output);
+        }
+
+        const sticker = await readFile(output);
+        await sendSticker(
+          reply,
+          addStickerExif(sticker, {
+            packId: PACK_ID,
+            packName: PACK_NAME,
+            publisher: PACK_AUTHOR,
+          }),
+          media.kind === "image" ? "meme.webp" : "meme.webm",
+        );
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        await sendText(reply, `Stiker meme tidak dapat dibuat: ${reason}`);
+        return false;
+      } finally {
+        await removeDir(dir);
       }
-
-      const sticker = await readFile(output);
-      await sendSticker(
-        reply,
-        addStickerExif(sticker, {
-          packId: PACK_ID,
-          packName: PACK_NAME,
-          publisher: PACK_AUTHOR,
-        }),
-        media.kind === "image" ? "meme.webp" : "meme.webm",
-      );
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      await sendText(reply, `Stiker meme tidak dapat dibuat: ${reason}`);
-    } finally {
-      await removeDir(dir);
-    }
+    });
   },
 };

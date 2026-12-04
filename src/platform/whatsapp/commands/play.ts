@@ -12,7 +12,7 @@ import { fetchPlayThumbnail } from "../../../lib/play-thumbnail.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
 import { downloadAudio, downloadVideo, probeMeta, searchYouTube } from "../../../lib/youtube.js";
-import { replyTo, sendAudio, sendImage, sendText, sendVideo } from "../reply.js";
+import { replyTo, sendAudio, sendImage, sendText, sendVideo, withProcessingReaction } from "../reply.js";
 import { WaPlaySessionStore, type WaPlaySession } from "../session.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
@@ -56,34 +56,37 @@ async function deliver(message: IncomingMessage, session: WaPlaySession, kind: P
   }
 
   const meta = session.meta;
-  await sendText(reply, kind === "audio" ? "Sedang mengunduh audio…" : "Sedang mengunduh video…");
+  await withProcessingReaction(message, async () => {
+    await sendText(reply, kind === "audio" ? "Sedang mengunduh audio…" : "Sedang mengunduh video…");
 
-  const dir = await makeTempDir("wa-play");
-  try {
-    const result = kind === "audio" ? await downloadAudio(dir, url) : await downloadVideo(dir, url);
-    if (!result) {
-      await sendText(reply, "Pengunduhan gagal.");
-      return;
-    }
+    const dir = await makeTempDir("wa-play");
+    try {
+      const result = kind === "audio" ? await downloadAudio(dir, url) : await downloadVideo(dir, url);
+      if (!result) {
+        await sendText(reply, "Pengunduhan gagal.");
+        return false;
+      }
 
-    const buffer = await readFile(result.path);
-    if (exceedsUploadLimit(buffer.length)) {
-      await sendText(reply, uploadLimitError(buffer.length));
-      return;
-    }
+      const buffer = await readFile(result.path);
+      if (exceedsUploadLimit(buffer.length)) {
+        await sendText(reply, uploadLimitError(buffer.length));
+        return false;
+      }
 
-    if (kind === "audio") {
-      await sendAudio(reply, buffer, meta?.duration);
-    } else {
-      const caption = meta ? htmlToWhatsApp(buildPlayCaption(meta, kind)) : undefined;
-      await sendVideo(reply, buffer, caption);
+      if (kind === "audio") {
+        await sendAudio(reply, buffer, meta?.duration);
+      } else {
+        const caption = meta ? htmlToWhatsApp(buildPlayCaption(meta, kind)) : undefined;
+        await sendVideo(reply, buffer, caption);
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      await sendText(reply, `Pengunduhan gagal: ${reason}`);
+      return false;
+    } finally {
+      await removeDir(dir);
     }
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    await sendText(reply, `Pengunduhan gagal: ${reason}`);
-  } finally {
-    await removeDir(dir);
-  }
+  });
 }
 
 export const playCommand: WaCommand = {
@@ -107,51 +110,55 @@ export const playCommand: WaCommand = {
     }
 
     if (parsed.type === "search") {
-      await sendText(reply, "Sedang mencari di YouTube…");
-      const results = await searchYouTube(query);
-      if (results.length === 0) {
-        await sendText(reply, "Tidak ada hasil yang ditemukan.");
-        return;
+      await withProcessingReaction(message, async () => {
+        await sendText(reply, "Sedang mencari di YouTube…");
+        const results = await searchYouTube(query);
+        if (results.length === 0) {
+          await sendText(reply, "Tidak ada hasil yang ditemukan.");
+          return false;
+        }
+
+        playStore.create({
+          chatId: message.chatId,
+          userId: message.userId,
+          stage: "choose",
+          results,
+        });
+        await sendText(reply, htmlToWhatsApp(formatSearchList(results)));
+      });
+      return;
+    }
+
+    await withProcessingReaction(message, async () => {
+      await sendText(reply, "Sedang mengambil info media…");
+      const resolved = await resolvePlayInput(query);
+      if (resolved.type === "error") {
+        await sendText(reply, resolved.message);
+        return false;
       }
+      if (resolved.type !== "media") return false;
+
+      const { value } = resolved;
+      const note = value.matchedFromYouTube ? `Hasil yang cocok dari YouTube: ${value.matchedQuery}` : undefined;
 
       playStore.create({
         chatId: message.chatId,
         userId: message.userId,
-        stage: "choose",
-        results,
+        stage: "format",
+        results: [],
+        selected: {
+          index: 1,
+          id: value.meta.id ?? "",
+          title: value.meta.title,
+          url: value.url,
+          duration: value.meta.duration,
+          uploader: value.meta.uploader,
+        },
+        meta: value.meta,
+        note,
       });
-      await sendText(reply, htmlToWhatsApp(formatSearchList(results)));
-      return;
-    }
-
-    await sendText(reply, "Sedang mengambil info media…");
-    const resolved = await resolvePlayInput(query);
-    if (resolved.type === "error") {
-      await sendText(reply, resolved.message);
-      return;
-    }
-    if (resolved.type !== "media") return;
-
-    const { value } = resolved;
-    const note = value.matchedFromYouTube ? `Hasil yang cocok dari YouTube: ${value.matchedQuery}` : undefined;
-
-    playStore.create({
-      chatId: message.chatId,
-      userId: message.userId,
-      stage: "format",
-      results: [],
-      selected: {
-        index: 1,
-        id: value.meta.id ?? "",
-        title: value.meta.title,
-        url: value.url,
-        duration: value.meta.duration,
-        uploader: value.meta.uploader,
-      },
-      meta: value.meta,
-      note,
+      await sendFormatPrompt(message, value.meta, note);
     });
-    await sendFormatPrompt(message, value.meta, note);
   },
 };
 
@@ -180,20 +187,22 @@ export async function maybeHandlePlayReply(message: IncomingMessage): Promise<bo
     }
 
     const selected = session.results[num - 1]!;
-    const probed = await probeMeta(selected.url);
-    const meta = probed
-      ? { ...probed, thumbnail: probed.thumbnail ?? selected.thumbnail }
-      : {
-        title: selected.title,
-        uploader: selected.uploader,
-        duration: selected.duration,
-        webpageUrl: selected.url,
-        thumbnail: selected.thumbnail,
-      };
-    session.selected = selected;
-    session.meta = meta;
-    session.stage = "format";
-    await sendFormatPrompt(message, meta);
+    await withProcessingReaction(message, async () => {
+      const probed = await probeMeta(selected.url);
+      const meta = probed
+        ? { ...probed, thumbnail: probed.thumbnail ?? selected.thumbnail }
+        : {
+          title: selected.title,
+          uploader: selected.uploader,
+          duration: selected.duration,
+          webpageUrl: selected.url,
+          thumbnail: selected.thumbnail,
+        };
+      session.selected = selected;
+      session.meta = meta;
+      session.stage = "format";
+      await sendFormatPrompt(message, meta);
+    });
     return true;
   }
 

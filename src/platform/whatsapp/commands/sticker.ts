@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { addStickerExif, makeAnimatedSticker, makeSoundSticker, makeStaticSticker } from "../../../lib/stickers.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { downloadMedia, mediaSourceOf } from "../message.js";
-import { replyTo, sendSoundSticker, sendSticker, sendText } from "../reply.js";
+import { replyTo, sendSoundSticker, sendSticker, sendText, withProcessingReaction } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
 // Pack name and author WhatsApp shows on every sticker this bot creates.
@@ -32,27 +32,30 @@ async function createSticker(message: IncomingMessage, withSound: boolean): Prom
     return;
   }
 
-  const dir = await makeTempDir("wa-sticker");
-  try {
-    const input = join(dir, `input${media.ext}`);
-    const output = join(dir, "sticker.webp");
-    const audio = join(dir, "sound.ogg");
-    await writeFile(input, await downloadMedia(source, message.sock));
-    const metadata = { packId: PACK_ID, packName: PACK_NAME, publisher: PACK_AUTHOR };
-    if (withSound) {
-      const result = await makeSoundSticker(input, output, audio, metadata);
-      await sendSoundSticker(reply, result.sticker, result.audio);
-      return;
-    }
-    if (media.kind === "image") await makeStaticSticker(input, output);
-    else await makeAnimatedSticker(input, output);
+  await withProcessingReaction(message, async () => {
+    const dir = await makeTempDir("wa-sticker");
+    try {
+      const input = join(dir, `input${media.ext}`);
+      const output = join(dir, "sticker.webp");
+      const audio = join(dir, "sound.ogg");
+      await writeFile(input, await downloadMedia(source, message.sock));
+      const metadata = { packId: PACK_ID, packName: PACK_NAME, publisher: PACK_AUTHOR };
+      if (withSound) {
+        const result = await makeSoundSticker(input, output, audio, metadata);
+        await sendSoundSticker(reply, result.sticker, result.audio);
+        return;
+      }
+      if (media.kind === "image") await makeStaticSticker(input, output);
+      else await makeAnimatedSticker(input, output);
 
-    const sticker = addStickerExif(await readFile(output), metadata);
-    await sendSticker(reply, sticker, media.kind === "image" ? "sticker.webp" : "sticker.webm");
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    await sendText(reply, `Stiker tidak dapat dibuat: ${reason}`);
-  } finally {
-    await removeDir(dir);
-  }
+      const sticker = addStickerExif(await readFile(output), metadata);
+      await sendSticker(reply, sticker, media.kind === "image" ? "sticker.webp" : "sticker.webm");
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      await sendText(reply, `Stiker tidak dapat dibuat: ${reason}`);
+      return false;
+    } finally {
+      await removeDir(dir);
+    }
+  });
 }

@@ -2,7 +2,7 @@ import { getCommandPrefix, getPixivRefreshToken } from "../../../lib/config.js";
 import { formatInfo } from "../../../lib/info.js";
 import { downloadIllust, searchIllust } from "../../../lib/pixiv.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
-import { replyTo, sendImage, sendText } from "../reply.js";
+import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 import { isPixivNsfwEnabled, isPixivSettingInput, pixivSettingReply } from "../../../lib/pixiv-settings.js";
 
@@ -37,28 +37,31 @@ export const pixivCommand: WaCommand = {
       return;
     }
 
-    await sendText(reply, "Sedang mencari di Pixiv…");
-    try {
-      const illust = await searchIllust(refreshToken, query, isPixivNsfwEnabled());
-      if (!illust) {
-        await sendText(reply, "Ilustrasi Pixiv tidak ditemukan untuk kata kunci tersebut.");
-        return;
+    await withProcessingReaction(message, async () => {
+      await sendText(reply, "Sedang mencari di Pixiv…");
+      try {
+        const illust = await searchIllust(refreshToken, query, isPixivNsfwEnabled());
+        if (!illust) {
+          await sendText(reply, "Ilustrasi Pixiv tidak ditemukan untuk kata kunci tersebut.");
+          return false;
+        }
+
+        const buffer = await downloadIllust(illust.imageUrl);
+        const caption = formatInfo({
+          title: illust.title,
+          author: illust.author,
+          date: illust.createDate?.slice(0, 10),
+          caption:
+            illust.tags.length > 0 ? illust.tags.map((tag) => `#${tag}`).join(" ") : undefined,
+          source: illust.pageUrl,
+        });
+
+        await sendImage(reply, buffer, caption ? htmlToWhatsApp(caption) : undefined);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        await sendText(reply, `Pencarian Pixiv gagal: ${reason}`);
+        return false;
       }
-
-      const buffer = await downloadIllust(illust.imageUrl);
-      const caption = formatInfo({
-        title: illust.title,
-        author: illust.author,
-        date: illust.createDate?.slice(0, 10),
-        caption:
-          illust.tags.length > 0 ? illust.tags.map((tag) => `#${tag}`).join(" ") : undefined,
-        source: illust.pageUrl,
-      });
-
-      await sendImage(reply, buffer, caption ? htmlToWhatsApp(caption) : undefined);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      await sendText(reply, `Pencarian Pixiv gagal: ${reason}`);
-    }
+    });
   },
 };

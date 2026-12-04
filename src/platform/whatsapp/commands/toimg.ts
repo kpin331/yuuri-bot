@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { stickerToPng } from "../../../lib/stickers.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { downloadMedia, isStickerMessage, mediaSourceOf } from "../message.js";
-import { replyTo, sendImage, sendText } from "../reply.js";
+import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 
 export const toimgCommand: WaCommand = {
@@ -17,21 +17,24 @@ export const toimgCommand: WaCommand = {
       return;
     }
 
-    const dir = await makeTempDir("wa-toimg");
-    try {
-      const media = mediaSourceOf(source);
-      const input = join(dir, `input${media?.ext ?? ".webp"}`);
-      const output = join(dir, "sticker.png");
+    await withProcessingReaction(message, async () => {
+      const dir = await makeTempDir("wa-toimg");
+      try {
+        const media = mediaSourceOf(source);
+        const input = join(dir, `input${media?.ext ?? ".webp"}`);
+        const output = join(dir, "sticker.png");
 
-      await writeFile(input, await downloadMedia(source, message.sock));
-      await stickerToPng(input, output);
+        await writeFile(input, await downloadMedia(source, message.sock));
+        await stickerToPng(input, output);
 
-      await sendImage(reply, await readFile(output), undefined, "sticker.png");
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      await sendText(reply, `Stiker tidak dapat dikonversi: ${reason}`);
-    } finally {
-      await removeDir(dir);
-    }
+        await sendImage(reply, await readFile(output), undefined, "sticker.png");
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        await sendText(reply, `Stiker tidak dapat dikonversi: ${reason}`);
+        return false;
+      } finally {
+        await removeDir(dir);
+      }
+    });
   },
 };

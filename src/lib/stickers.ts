@@ -155,19 +155,19 @@ export async function makeSoundSticker(input: string, visualPath: string, audioP
   if (await sizeOf(audioPath) > WA_ANIMATED_LIMIT) throw new Error("Audio durasi penuh melebihi 1 MB.");
   const audio = await readFile(audioPath);
   const soundSha256 = createHash("sha256").update(audio).digest("base64");
-  const limit = 500 * 1024;
-  for (const [fps, quality] of [[15, 70], [15, 40], [12, 30], [8, 20], [5, 12]] as const) {
+  for (const [detailSize, quality] of [[512, 70], [512, 40], [320, 30], [224, 20], [160, 12]] as const) {
+    const downscale = detailSize < 512 ? `scale=${detailSize}:${detailSize}:flags=area,` : "";
     const conversion = await exec(TOOLS.ffmpeg, [
       "-hide_banner", "-loglevel", "error", "-y", "-i", input, "-map", "0:v:0", "-an",
-      "-vf", `fps=${fps},scale=512:512,setsar=1,format=yuva420p`,
+      "-vf", `fps=15,${downscale}scale=512:512,setsar=1,format=yuva420p`,
       "-c:v", "libwebp", "-q:v", String(quality), "-loop", "0", "-f", "webp", visualPath,
     ]);
     if (conversion.code !== 0) throw new Error("Animasi video tidak dapat dibuat.");
-    if (await sizeOf(visualPath) > limit) continue;
+    if (await sizeOf(visualPath) > WA_ANIMATED_LIMIT) continue;
     const sticker = addStickerExif(await readFile(visualPath), { ...metadata, soundSha256 });
-    if (sticker.length <= limit) return { sticker, audio };
+    if (sticker.length <= WA_ANIMATED_LIMIT) return { sticker, audio };
   }
-  throw new Error("Stiker durasi penuh melebihi 500 KB. Coba video yang lebih pendek.");
+  throw new Error("Stiker durasi penuh melebihi 1 MB. Coba video yang lebih pendek.");
 }
 
 // WhatsApp shows a sticker's pack name and author from a JSON blob stored in a
