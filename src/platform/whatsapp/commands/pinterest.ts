@@ -3,7 +3,7 @@ import { formatPinterestInfo, parseInfo } from "../../../lib/info.js";
 import { buildSearchUrl, downloadPin, searchPins, topPins } from "../../../lib/pinterest.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
 import { extractText } from "../message.js";
-import { replyTo, sendImageAlbum, sendText, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendImageAlbum, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 
 export const pinCommand: WaCommand = {
@@ -45,6 +45,7 @@ export const pinCommand: WaCommand = {
         });
         await sendImageAlbum(reply, album);
       } catch (error) {
+        if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Pencarian Pinterest gagal: ${reason}`);
         return false;

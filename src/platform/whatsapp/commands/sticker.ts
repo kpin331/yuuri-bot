@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { addStickerExif, makeAnimatedSticker, makeSoundSticker, makeStaticSticker } from "../../../lib/stickers.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { downloadMedia, mediaSourceOf } from "../message.js";
-import { replyTo, sendSoundSticker, sendSticker, sendText, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendSoundSticker, sendSticker, sendText, withProcessingReaction } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
 // Pack name and author WhatsApp shows on every sticker this bot creates.
@@ -51,6 +51,7 @@ async function createSticker(message: IncomingMessage, withSound: boolean): Prom
       const sticker = addStickerExif(await readFile(output), metadata);
       await sendSticker(reply, sticker, media.kind === "image" ? "sticker.webp" : "sticker.webm");
     } catch (error) {
+      if (isMediaSendTimeout(error)) return false;
       const reason = error instanceof Error ? error.message : String(error);
       await sendText(reply, `Stiker tidak dapat dibuat: ${reason}`);
       return false;

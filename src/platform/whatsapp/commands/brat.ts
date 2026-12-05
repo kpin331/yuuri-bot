@@ -11,7 +11,7 @@ import {
 import { getCommandPrefix } from "../../../lib/config.js";
 import { isCommandEnabled } from "../../../lib/db.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
-import { replyTo, sendImage, sendLoopVideo, sendText, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendImage, sendLoopVideo, sendText, withProcessingReaction } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
 export const bratStore = new BratSessionStore();
@@ -29,6 +29,7 @@ async function deliver(message: IncomingMessage, session: BratSession, format: B
         await sendLoopVideo(reply, buffer, undefined, "brat.mp4");
       }
     } catch (error) {
+      if (isMediaSendTimeout(error)) return false;
       const reason = error instanceof Error ? error.message : String(error);
       await sendText(reply, `Gagal membuat brat: ${reason}`);
       return false;

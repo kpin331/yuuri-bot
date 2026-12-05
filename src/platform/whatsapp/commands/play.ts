@@ -12,7 +12,7 @@ import { fetchPlayThumbnail } from "../../../lib/play-thumbnail.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
 import { downloadAudio, downloadVideo, probeMeta, searchYouTube } from "../../../lib/youtube.js";
-import { replyTo, sendAudio, sendImage, sendText, sendVideo, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendAudio, sendImage, sendText, sendVideo, withProcessingReaction } from "../reply.js";
 import { WaPlaySessionStore, type WaPlaySession } from "../session.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
@@ -80,6 +80,7 @@ async function deliver(message: IncomingMessage, session: WaPlaySession, kind: P
         await sendVideo(reply, buffer, caption);
       }
     } catch (error) {
+      if (isMediaSendTimeout(error)) return false;
       const reason = error instanceof Error ? error.message : String(error);
       await sendText(reply, `Pengunduhan gagal: ${reason}`);
       return false;

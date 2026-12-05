@@ -7,6 +7,7 @@ import {
   getDefaultQuota,
   getImpersonateTarget,
   getMaxDurationMinutes,
+  getMediaSendTimeoutMs,
   getOwnerNumbers,
   getPairingNumber,
   getRateLimit,
@@ -31,6 +32,7 @@ const KEYS = [
   "DEFAULT_QUOTA",
   "ADMIN_QUOTA",
   "RATE_LIMIT",
+  "MEDIA_SEND_TIMEOUT_SECONDS",
   "TIMEZONE",
   "EVERYONE",
 ] as const;
@@ -93,6 +95,14 @@ describe("whatsapp config", () => {
     assert.equal(getDefaultQuota(), 5);
     assert.equal(getAdminQuota(), 30);
     assert.equal(getRateLimit(), 5);
+  });
+
+  it("defaults the media send timeout and reads an override", () => {
+    assert.equal(getMediaSendTimeoutMs(), 45_000);
+    process.env.MEDIA_SEND_TIMEOUT_SECONDS = "30";
+    assert.equal(getMediaSendTimeoutMs(), 30_000);
+    process.env.MEDIA_SEND_TIMEOUT_SECONDS = "abc";
+    assert.equal(getMediaSendTimeoutMs(), 45_000);
   });
 
   it("defaults the timezone and reads the EVERYONE switch", () => {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { stickerToMp4 } from "../../../lib/stickers.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { downloadMedia } from "../message.js";
-import { replyTo, sendText, sendVideo, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendText, sendVideo, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 
 export const tovidCommand: WaCommand = {
@@ -35,6 +35,7 @@ export const tovidCommand: WaCommand = {
         await stickerToMp4(input, output, audioPath);
         await sendVideo(reply, await readFile(output), undefined, "sticker.mp4");
       } catch (error) {
+        if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Stiker tidak dapat dikonversi: ${reason}`);
         return false;

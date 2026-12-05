@@ -8,7 +8,7 @@ import {
 } from "../../../lib/stickers.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { downloadMedia, mediaSourceOf } from "../message.js";
-import { replyTo, sendSticker, sendText, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendSticker, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 import { PACK_AUTHOR, PACK_ID, PACK_NAME } from "./sticker.js";
 
@@ -63,6 +63,7 @@ export const smemeCommand: WaCommand = {
           media.kind === "image" ? "meme.webp" : "meme.webm",
         );
       } catch (error) {
+        if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Stiker meme tidak dapat dibuat: ${reason}`);
         return false;

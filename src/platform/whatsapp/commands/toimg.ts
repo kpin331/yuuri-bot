@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { stickerToPng } from "../../../lib/stickers.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { downloadMedia, isStickerMessage, mediaSourceOf } from "../message.js";
-import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 
 export const toimgCommand: WaCommand = {
@@ -29,6 +29,7 @@ export const toimgCommand: WaCommand = {
 
         await sendImage(reply, await readFile(output), undefined, "sticker.png");
       } catch (error) {
+        if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Stiker tidak dapat dikonversi: ${reason}`);
         return false;

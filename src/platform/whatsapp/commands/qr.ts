@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { decodeQr, generateQr } from "../../../lib/qr.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { downloadMedia, mediaSourceOf } from "../message.js";
-import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 
 const USAGE = "Kirim .qr <teks atau tautan> untuk membuat QR, atau balas gambar berisi QR dengan .qr untuk membacanya.";
@@ -20,6 +20,7 @@ export const qrCommand: WaCommand = {
           const image = await generateQr(raw);
           await sendImage(reply, image, undefined, "qr.png");
         } catch (error) {
+          if (isMediaSendTimeout(error)) return false;
           const reason = error instanceof Error ? error.message : String(error);
           await sendText(reply, `QR tidak bisa dibuat: ${reason}`);
           return false;

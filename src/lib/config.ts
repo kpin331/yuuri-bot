@@ -137,6 +137,11 @@ export function getRateWindowSeconds(): number {
   return positiveInt(process.env.RATE_WINDOW_SECONDS, 10);
 }
 
+// How long a WhatsApp media upload may run before the bot reports a timeout.
+export function getMediaSendTimeoutMs(): number {
+  return Math.max(1, positiveInt(process.env.MEDIA_SEND_TIMEOUT_SECONDS, 45)) * 1000;
+}
+
 // Timezone used for the daily quota reset (default Asia/Jakarta).
 export function getTimezone(): string {
   const value = process.env.TIMEZONE?.trim();

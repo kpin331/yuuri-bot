@@ -68,6 +68,7 @@ const ENTRIES: HelpEntry[] = [
   { name: "bangroup", telegram: ["/bangroup <@username|ID> [-d<hari>|-h<jam>|<detik>] (atau balas pesan)"], whatsapp: ["{{p}}bangroup <nomor> [-d<hari>|-h<jam>|<detik>] (atau balas pesan)"], description: "Memblokir pengguna selama durasi yang dipilih dan menghapus pesannya di semua grup. Durasi bawaan 3 hari; hanya admin atau pemilik.", example: "{{p}}bangroup 6281234567890 -d7" },
   { name: "unban", telegram: ["/unban <@username|ID> (atau balas pesan)"], whatsapp: ["{{p}}unban <nomor> (atau balas pesan)"], description: "Membuka blokir pengguna. Hanya admin atau pemilik.", example: "{{p}}unban 6281234567890" },
   { name: "sys", telegram: ["$sys"], whatsapp: ["$sys"], description: "Menampilkan laporan sistem. Khusus pemilik bot." },
+  { name: "ts-test", whatsapp: ["{{p}}ts-test", "$ts-test"], description: "Menjalankan seluruh tes dan mengirim output serta durasinya. Khusus pemilik bot." },
   { name: "purge", telegram: ["$purge"], whatsapp: ["$purge"], description: "Menghapus semua file media biasa yang tersimpan langsung di folder Media. Folder dan subfolder tetap ada. Khusus pemilik bot." },
   { name: "database", telegram: ["/database"], description: "Membuka penjelajah database. Pilih tabel, saring baris, dan ekspor Excel. Khusus pemilik bot." },
   { name: "quota-reset", telegram: ["/quota-reset"], description: "Mereset kuota harian semua pengguna. Khusus pemilik bot." },

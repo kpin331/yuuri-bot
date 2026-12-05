@@ -22,7 +22,7 @@ import { consumeStickerExplanation, findCatalogSticker, getStickerForName, getSt
 import { runOwnerToggle, runToggle } from "./commands/toggle.js";
 import { normalizeMessageContent } from "@whiskeysockets/baileys";
 import { runtimeOptions, writeLog } from "../../lib/runtime.js";
-import { replyTo, sendSticker, sendText, wasSentByBot } from "./reply.js";
+import { isMediaSendTimeout, replyTo, sendSticker, sendText, wasSentByBot } from "./reply.js";
 import type { IncomingMessage } from "./types.js";
 import { readFile } from "node:fs/promises";
 import { handleShellMessage, isBotPaused, isShellResumeCommand } from "../shell.js";
@@ -462,10 +462,12 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
   } catch (error) {
     writeLog("ERROR", `whatsapp ${parsed.prefix}${command.name} status=failed`);
     console.error(`Perintah WhatsApp .${command.name} gagal:`, error);
-    await sendText(
-      reply,
-      `Perintah gagal: ${error instanceof Error ? error.message : String(error)}`,
-    ).catch(() => undefined);
+    if (!isMediaSendTimeout(error)) {
+      await sendText(
+        reply,
+        `Perintah gagal: ${error instanceof Error ? error.message : String(error)}`,
+      ).catch(() => undefined);
+    }
   }
 
   if (!quotaFree && !command.quotaCost && role !== "owner") consumeQuota("whatsapp", message.userId);

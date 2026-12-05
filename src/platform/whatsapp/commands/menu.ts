@@ -161,6 +161,7 @@ export function buildMenu(): string {
     `- ${getCommandPrefix()}picheader — Kirim atau balas foto untuk mengganti gambar menu (pemilik)`,
     "- $purge - Hapus file media di folder Media (khusus pemilik)",
     "- $sys — Tampilkan info sistem (khusus pemilik)",
+    "- $ts-test - Jalankan semua tes, kirim output dan durasinya (khusus pemilik)",
     "- $SHELL -E pause|resume|SetQuota <angka>|secret - Kontrol bot, kuota, dan foto secret (khusus pemilik)",
     "- $bc <pesan> - Siarkan ke grup ALLOWED_GROUPS (khusus pemilik, chat pribadi)",
     "- POWERSHELL: {perintah} - Jalankan di sesi baru (khusus pemilik)",

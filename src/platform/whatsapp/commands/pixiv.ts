@@ -2,7 +2,7 @@ import { getCommandPrefix, getPixivRefreshToken } from "../../../lib/config.js";
 import { formatInfo } from "../../../lib/info.js";
 import { downloadIllust, searchIllust } from "../../../lib/pixiv.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
-import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 import { isPixivNsfwEnabled, isPixivSettingInput, pixivSettingReply } from "../../../lib/pixiv-settings.js";
 
@@ -58,6 +58,7 @@ export const pixivCommand: WaCommand = {
 
         await sendImage(reply, buffer, caption ? htmlToWhatsApp(caption) : undefined);
       } catch (error) {
+        if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Pencarian Pixiv gagal: ${reason}`);
         return false;

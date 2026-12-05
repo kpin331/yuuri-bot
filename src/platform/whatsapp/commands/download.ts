@@ -14,7 +14,7 @@ import {
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
 import { extractText } from "../message.js";
-import { replyTo, sendMediaFile, sendText, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendMediaFile, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
 import { normalizeWaDownloadVideo, parseWaDownload } from "../../../lib/wa-download-video.js";
 
@@ -68,6 +68,7 @@ async function runDownload(
       }
       if (!sent) return false;
     } catch (error) {
+      if (isMediaSendTimeout(error)) return false;
       const reason = error instanceof Error ? error.message : String(error);
       await sendText(reply, `Pengunduhan gagal: ${reason}`);
       return false;

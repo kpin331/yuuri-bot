@@ -14,6 +14,7 @@ import { quotaCommand } from "./quota.js";
 import { smemeCommand } from "./smeme.js";
 import { soundStickerCommand, stickerCommand } from "./sticker.js";
 import { sysCommand } from "./sys.js";
+import { tsTestCommand } from "./ts-test.js";
 import { toimgCommand } from "./toimg.js";
 import { tovidCommand } from "./tovid.js";
 import { qrCommand } from "./qr.js";
@@ -75,6 +76,7 @@ const ALL: WaCommand[] = [
   base64Command,
   ...banCommands,
   sysCommand,
+  tsTestCommand,
   purgeCommand,
 ];
 
