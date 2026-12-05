@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { formatTestReport, runTestSuite } from "../src/lib/test-runner.js";
+import { formatTestReport, runTestSuite, stripEnvFileKeys } from "../src/lib/test-runner.js";
 import { findCommand } from "../src/platform/whatsapp/commands/index.js";
 import { createTsTestCommand } from "../src/platform/whatsapp/commands/ts-test.js";
 import { handleIncoming } from "../src/platform/whatsapp/router.js";
@@ -67,7 +67,13 @@ describe("owner .ts-test command", () => {
     const calls: Array<{
       command: string;
       args: string[];
-      options?: { cwd?: string; timeoutMs?: number; maxOutputBytes?: number };
+      options?: {
+        cwd?: string;
+        env?: NodeJS.ProcessEnv;
+        replaceEnv?: boolean;
+        timeoutMs?: number;
+        maxOutputBytes?: number;
+      };
     }> = [];
 
     const result = await runTestSuite(async (command, args, options) => {
@@ -79,9 +85,20 @@ describe("owner .ts-test command", () => {
     assert.equal(calls[0]?.command, process.execPath);
     assert.deepEqual(calls[0]?.args, ["--import", "tsx", "--test", "tests/**/*.test.ts"]);
     assert.equal(calls[0]?.options?.cwd, process.cwd());
+    assert.equal(calls[0]?.options?.replaceEnv, true);
+    assert.ok(calls[0]?.options?.env);
     assert.ok((calls[0]?.options?.timeoutMs ?? 0) >= 60_000);
     assert.equal(result.code, 1);
     assert.equal(result.output, "not ok 1 - gagal\nboom");
+  });
+
+  it("drops .env keys before spawning the test process", () => {
+    const env = stripEnvFileKeys(
+      { PATH: "C:\\bin", GROUP_ONLY: "true", AI_PROVIDER: "openrouter" },
+      "GROUP_ONLY=true\nAI_PROVIDER=openrouter\n# OPENROUTER_API=commented-out\n",
+    );
+
+    assert.deepEqual(env, { PATH: "C:\\bin" });
   });
 
   it("formats the exit code, duration and clipped output", () => {

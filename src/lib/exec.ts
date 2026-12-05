@@ -11,6 +11,8 @@ export interface ExecResult {
 export interface ExecOptions {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
+  /** Use `env` as the whole child environment instead of merging it into ours. */
+  replaceEnv?: boolean;
   timeoutMs?: number;
   maxOutputBytes?: number;
 }
@@ -42,7 +44,9 @@ export function exec(
 
     const child = spawn(command, args, {
       cwd: options.cwd,
-      env: options.env ? { ...process.env, ...options.env } : process.env,
+      env: options.env
+        ? (options.replaceEnv ? options.env : { ...process.env, ...options.env })
+        : process.env,
       windowsHide: true,
     });
 
