@@ -24,17 +24,18 @@ export const burikCommand: WaCommand = {
       const dir = await makeTempDir("wa-burik");
       try {
         const input = join(dir, `input${media.ext}`);
-        const output = join(dir, media.kind === "image" ? "burik.jpg" : "burik.3gp");
+        const fileName = media.kind === "image" ? "burik.jpg" : "burik.mp4";
+        const output = join(dir, fileName);
         await writeFile(input, await downloadMedia(source, message.sock));
 
         if (media.kind === "image") {
           await burikPhoto(input, output);
           const result = await readFile(output);
-          await sendImage(reply, result, `Jadi burik: 176 px, ${formatBytes(result.length)}.`, "burik.jpg");
+          await sendImage(reply, result, `Jadi burik: 176 px, ${formatBytes(result.length)}.`, fileName);
         } else {
           await burikVideo(input, output);
           const result = await readFile(output);
-          await sendVideo(reply, result, `Jadi 3GP: 176x144, ${formatBytes(result.length)}.`, "burik.3gp");
+          await sendVideo(reply, result, `Video burik 176×144 (${formatBytes(result.length)}).`, fileName);
         }
       } catch (error) {
         if (isMediaSendTimeout(error)) return false;

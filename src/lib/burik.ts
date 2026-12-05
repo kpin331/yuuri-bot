@@ -29,15 +29,7 @@ export function burikPhotoArgs(input: string, output: string): string[] {
   ];
 }
 
-export function burikVideoArgs(
-  input: string,
-  output: string,
-  audioCodec: "amr" | "aac" = "amr",
-): string[] {
-  const audio = audioCodec === "amr"
-    ? ["-c:a", "libopencore_amrnb", "-ar", "8000", "-ac", "1", "-b:a", "4.75k"]
-    : ["-c:a", "aac", "-ar", "8000", "-ac", "1", "-b:a", "24k"];
-
+export function burikVideoArgs(input: string, output: string): string[] {
   return [
     "-hide_banner",
     "-loglevel",
@@ -52,19 +44,29 @@ export function burikVideoArgs(
     "-vf",
     `scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:force_original_aspect_ratio=decrease:flags=area,pad=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=${VIDEO_FPS}`,
     "-c:v",
-    "h263",
+    "libx264",
+    "-profile:v",
+    "baseline",
+    "-preset",
+    "veryfast",
     "-b:v",
     VIDEO_BITRATE,
     "-g",
     "20",
-    // H.263 has no -preset; zero motion search is its fastest setting.
-    "-motion_est",
-    "zero",
     "-pix_fmt",
     "yuv420p",
-    ...audio,
+    "-c:a",
+    "aac",
+    "-ar",
+    "32000",
+    "-ac",
+    "1",
+    "-b:a",
+    "24k",
+    "-movflags",
+    "+faststart",
     "-f",
-    "3gp",
+    "mp4",
     output,
   ];
 }
@@ -82,14 +84,8 @@ export async function burikPhoto(input: string, output: string): Promise<void> {
 }
 
 export async function burikVideo(input: string, output: string): Promise<void> {
-  const first = await run(burikVideoArgs(input, output), VIDEO_TIMEOUT_MS);
-  if (first.code === 0) return;
-
-  if (/unknown encoder|encoder.*not found/i.test(first.stderr)) {
-    const fallback = await run(burikVideoArgs(input, output, "aac"), VIDEO_TIMEOUT_MS);
-    if (fallback.code === 0) return;
-    throw new Error(`Gagal mengompres video dengan ffmpeg: ${fallback.stderr.trim() || "ffmpeg gagal"}`);
+  const { code, stderr } = await run(burikVideoArgs(input, output), VIDEO_TIMEOUT_MS);
+  if (code !== 0) {
+    throw new Error(`Gagal mengompres video dengan ffmpeg: ${stderr.trim() || "ffmpeg gagal"}`);
   }
-
-  throw new Error(`Gagal mengompres video dengan ffmpeg: ${first.stderr.trim() || "ffmpeg gagal"}`);
 }
