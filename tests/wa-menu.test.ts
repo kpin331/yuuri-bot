@@ -5,7 +5,7 @@ import { getMediaKeys } from "@whiskeysockets/baileys";
 import { closeDatabase, initDatabase } from "../src/lib/db.js";
 import { allCommands, findCommand } from "../src/platform/whatsapp/commands/index.js";
 import { configureRuntime, runtimeOptions } from "../src/lib/runtime.js";
-import { buildMenu, menuCommand, startCommand } from "../src/platform/whatsapp/commands/menu.js";
+import { buildMenu, menuCommand } from "../src/platform/whatsapp/commands/menu.js";
 import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
 
 interface Sent {
@@ -69,26 +69,6 @@ describe("whatsapp menu", () => {
       closeDatabase();
     }
   });
-  it("keeps the bot photo on start and replaces the menu with a greeting", async () => {
-    const sent: Sent[] = [];
-    const sock = {
-      user: { id: "bot@s.whatsapp.net" },
-      profilePictureUrl: async (id: string) => {
-        assert.equal(id, "bot@s.whatsapp.net");
-        return "https://example.test/pp.jpg";
-      },
-      sendMessage: async (jid: string, content: Sent["content"]) => {
-        sent.push({ jid, content });
-        return {};
-      },
-    };
-    globalThis.fetch = (async () => new Response(Buffer.from([1, 2, 3]))) as typeof fetch;
-    await startCommand.run({ message: makeMessage(sock), args: "", role: "member" });
-    assert.equal(sent.length, 1);
-    assert.ok(Buffer.isBuffer(sent[0]?.content.image));
-    assert.match(sent[0]?.content.caption ?? "", /Selamat .*Tester\.[\s\S]*Jumlah command tersedia: \d+[\s\S]*Level kamu: 1[\s\S]*Ketik help/);
-    assert.doesNotMatch(sent[0]?.content.caption ?? "", /Daftar perintah/);
-  });
   it("sends the bot's profile picture with the menu as its caption", async () => {
     const sent: Sent[] = [];
     const sock = {
@@ -108,6 +88,10 @@ describe("whatsapp menu", () => {
     assert.ok(Buffer.isBuffer(sent[0]?.content.image), "expected an image message");
     assert.ok(sent[0]?.content.caption?.includes("Yuuri Bot V1.2.0"));
     const menu = sent[0]?.content.caption ?? "";
+    const menuLines = menu.split("\n");
+    assert.equal(menuLines[0], "*Yuuri Bot V1.2.0✨*");
+    assert.match(menuLines[1] ?? "", /^Selamat (pagi|siang|sore|malam), Tester!$/);
+    assert.equal(menuLines[2], "_Daftar perintah yang tersedia_");
     assert.ok(menu.includes("POWERSHELL:"));
     assert.ok(menu.includes("$purge"));
     assert.ok(menu.includes(".tukar [jumlah Point 1-50]"));
@@ -153,8 +137,10 @@ describe("whatsapp menu", () => {
   });
 
   it("lists every registered command somewhere in the menu", () => {
+    const menu = buildMenu();
+    assert.match(menu.split("\n")[1] ?? "", /^Selamat (pagi|siang|sore|malam), teman!$/);
     const tokens = new Set(
-      buildMenu()
+      menu
         .split("\n")
         .filter((line) => line.startsWith("- "))
         .map((line) => /^- [^\w#]*([\w#-]+)/.exec(line)?.[1]?.toLowerCase())

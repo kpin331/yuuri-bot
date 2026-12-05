@@ -7,9 +7,7 @@ import { getDb, isCommandEnabled } from "../../../lib/db.js";
 import { runtimeOptions } from "../../../lib/runtime.js";
 import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
 import type { CommandContext, WaCommand } from "../types.js";
-import { startMessage } from "../../../lib/start-message.js";
-import { getXp } from "../../../lib/xp-storage.js";
-import { levelForXp } from "../../../lib/xp.js";
+import { greetingForTime } from "../../../lib/start-message.js";
 
 const TITLE = "Yuuri Bot V1.2.0✨";
 const SUBTITLE = "Daftar perintah yang tersedia";
@@ -31,7 +29,6 @@ function sections(): Section[] {
     {
       title: "📋 Umum",
       items: [
-        { name: "start", label: `${p}start — Sapaan, jumlah command, dan level` },
         { name: "menu", label: `${p}menu — Tampilkan menu ini` },
         { name: "userinfo", label: `${p}userinfo — Tampilkan statistik dan kuota` },
         { name: "d", label: `${p}d — Hapus pesan yang dibalas` },
@@ -146,8 +143,8 @@ function sections(): Section[] {
   ];
 }
 
-export function buildMenu(): string {
-  const lines = [`*${TITLE}*`, `_${SUBTITLE}_`];
+export function buildMenu(name = "teman"): string {
+  const lines = [`*${TITLE}*`, `Selamat ${greetingForTime()}, ${name}!`, `_${SUBTITLE}_`];
   for (const [index, section] of sections().entries()) {
     lines.push("", ...(index > 0 ? ["================"] : []), `<${section.title}>`);
     for (const item of section.items) {
@@ -173,14 +170,11 @@ export function buildMenu(): string {
   return lines.join("\n");
 }
 
-async function showMenu({ message, role }: CommandContext, starting: boolean): Promise<void> {
+async function showMenu({ message, role }: CommandContext): Promise<void> {
     const reply = replyTo(message);
-    const count = sections().flatMap((section) => section.items).filter((item) => !item.ownerOnly && !item.label.includes("COMING SOON") && isCommandEnabled(item.name)).length;
-    const caption = starting
-      ? startMessage(message.name || "teman", count, levelForXp(await getXp("whatsapp", message.chatId, message.userId)))
-      : buildMenu();
+    const caption = buildMenu(message.name || "teman");
 
-    if (!starting && role === "owner" && runtimeOptions().changelog) {
+    if (role === "owner" && runtimeOptions().changelog) {
       try {
         const changelog = (await readFile(resolve(process.cwd(), "CHANGELOG.txt"), "utf8")).trim();
         const targets = getAllowedGroups().filter((jid) => !jid.startsWith("-"));
@@ -196,12 +190,10 @@ async function showMenu({ message, role }: CommandContext, starting: boolean): P
       }
     }
 
-    if (!starting) {
-      const photo = getDb()?.prepare("SELECT value FROM bot_settings WHERE name='wa_menu_header'").get()?.value;
-      if (photo instanceof Uint8Array) {
-        await sendImage(reply, Buffer.from(photo), caption);
-        return;
-      }
+    const photo = getDb()?.prepare("SELECT value FROM bot_settings WHERE name='wa_menu_header'").get()?.value;
+    if (photo instanceof Uint8Array) {
+      await sendImage(reply, Buffer.from(photo), caption);
+      return;
     }
     try {
       const self = message.sock.user?.id;
@@ -246,11 +238,5 @@ export const menuCommand: WaCommand = {
   name: "menu",
   aliases: ["help"],
   free: true,
-  run: (context) => showMenu(context, false),
-};
-
-export const startCommand: WaCommand = {
-  name: "start",
-  free: true,
-  run: (context) => showMenu(context, true),
+  run: showMenu,
 };

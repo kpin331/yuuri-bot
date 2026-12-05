@@ -16,7 +16,7 @@ describe("whatsapp command registry", () => {
 
   it("resolves commands by name and alias", () => {
     assert.equal(findCommand("menu")?.name, "menu");
-    assert.equal(findCommand("START")?.name, "start");
+    assert.equal(findCommand("START"), undefined);
     assert.equal(findCommand("help")?.name, "menu");
     assert.equal(findCommand("pixiv")?.ownerOnly, false);
     assert.equal(findCommand("neoping")?.adminOnly, true);

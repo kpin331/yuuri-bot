@@ -139,8 +139,6 @@ it("protects Pixiv settings on both platforms and shares the saved value", async
   assert.equal(isPixivNsfwEnabled(), true);
   await handleIncoming(message);
   assert.equal(isPixivNsfwEnabled(), false);
-  await handleIncoming({ ...message, text: ".start" });
-  assert.ok(sent.some((entry) => /Selamat .*Tester\.[\s\S]*Level kamu:/.test(entry.text ?? "")));
   await handleIncoming({ ...message, text: "help" });
   assert.ok(sent.some((entry) => entry.text?.includes("Daftar perintah")));
 });

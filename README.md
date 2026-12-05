@@ -10,7 +10,6 @@ Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diu
 
 | Command | Fungsi |
 | --- | --- |
-| `start` | Menyapa pengguna dan menampilkan level serta jumlah command di menu. |
 | `menu`, alias `help` | Menampilkan menu. Pesan `help` juga bisa dikirim tanpa awalan. |
 | `jarvis` | Kirim kata ini tanpa awalan untuk mendapat sapaan dan menu. |
 | `.cara-pakai` | Menampilkan petunjuk command tertentu. WhatsApp juga menerima `.cara_pakai`. |
@@ -119,7 +118,7 @@ npm run build
 npm start
 ```
 
-Biarkan terminal terbuka. Kirim `.start` dari akun lain ke akun WhatsApp yang ditautkan. Tekan **Ctrl+C** di terminal untuk menghentikan bot. Untuk pengembangan, gunakan `npm run dev` agar proses dimuat ulang saat kode berubah. Saat memakai `npm run dev`, bot hanya merespons nomor pemilik; admin dan member lain diabaikan.
+Biarkan terminal terbuka. Kirim `.menu` dari akun lain ke akun WhatsApp yang ditautkan. Tekan **Ctrl+C** di terminal untuk menghentikan bot. Untuk pengembangan, gunakan `npm run dev` agar proses dimuat ulang saat kode berubah. Saat memakai `npm run dev`, bot hanya merespons nomor pemilik; admin dan member lain diabaikan.
 
 | Opsi startup | Kegunaan |
 | --- | --- |

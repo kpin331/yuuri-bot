@@ -6,7 +6,7 @@ import { bratCommand } from "./brat.js";
 import { burikCommand } from "./burik.js";
 import { commandHelpCommand } from "./help.js";
 import { downloadCommands } from "./download.js";
-import { menuCommand, picHeaderCommand, startCommand } from "./menu.js";
+import { menuCommand, picHeaderCommand } from "./menu.js";
 import { pinCommand } from "./pinterest.js";
 import { pixivCommand } from "./pixiv.js";
 import { rankCommands } from "./rank.js";
@@ -38,7 +38,6 @@ import { base64Command, hashCommand, timeCommand, uuidCommand } from "./text-too
 const ALL: WaCommand[] = [
   menuCommand,
   picHeaderCommand,
-  startCommand,
   commandHelpCommand,
   pingCommand,
   neopingCommand,
