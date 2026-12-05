@@ -24,6 +24,7 @@ describe("whatsapp command registry", () => {
     assert.equal(findCommand("dl")?.name, "dl");
     assert.equal(findCommand("tt")?.name, "tt");
     assert.equal(findCommand("tovid")?.name, "tovid");
+    assert.equal(findCommand("burik")?.name, "burik");
     assert.equal(findCommand("qr")?.name, "qr");
     assert.equal(findCommand("tf")?.name, "tf");
     assert.equal(findCommand("transfer")?.name, "tf");

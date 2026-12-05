@@ -4,6 +4,7 @@ ubah:
 - Upgrade batas kuota permanen menambah 10 kuota harian dengan biaya Rp500.000 dan dapat dibeli berulang.
 - Request limiter mengabaikan owner.
 tambah:
+- Command burik untuk mengompres foto menjadi JPEG 176 px dan video menjadi 3GP 176x144.
 - Pengguna dapat membeli kuota tambahan dari command quota.
 - Command tukar, bank, tf, pinjam, dan lunas untuk mengelola Point, saldo, transfer, dan pinjaman.
 - Command owner $addmoney untuk menambah saldo pengguna.

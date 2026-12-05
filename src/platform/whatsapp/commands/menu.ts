@@ -81,6 +81,7 @@ function sections(): Section[] {
       items: [
         { name: "play", label: `${p}play — Cari di YouTube lalu kirim audio atau video` },
         { name: "brat", label: `${p}brat <teks> — Buat gambar atau animasi brat` },
+        { name: "burik", label: `${p}burik: Kompres foto atau video sampai kualitas 3GP` },
         { name: "qr", label: `${p}qr — Buat QR atau baca QR dari gambar` },
       ],
     },

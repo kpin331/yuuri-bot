@@ -29,6 +29,7 @@ Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diu
 | `smeme` | Menambahkan teks atas atau bawah pada gambar atau stiker. |
 | `toimg` | Mengubah stiker menjadi gambar PNG. |
 | `.tovid` | Mengubah stiker menjadi MP4, termasuk suara jika tersedia. |
+| `burik` | Mengompres foto menjadi JPEG 176 px atau video menjadi 3GP 176x144. |
 | `brat` | Membuat gambar atau animasi brat dari teks. |
 | `play` | Mencari lagu atau video di YouTube dan mengirim hasilnya sebagai audio atau video. |
 | `dl` | Mendeteksi platform dari tautan dan mengunduh medianya. |

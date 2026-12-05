@@ -3,6 +3,7 @@ import type { WaCommand } from "../types.js";
 import { banCommands } from "./ban.js";
 import { groupinfoCommand, neopingCommand, pingCommand } from "./admin.js";
 import { bratCommand } from "./brat.js";
+import { burikCommand } from "./burik.js";
 import { commandHelpCommand } from "./help.js";
 import { downloadCommands } from "./download.js";
 import { menuCommand, picHeaderCommand, startCommand } from "./menu.js";
@@ -58,6 +59,7 @@ const ALL: WaCommand[] = [
   smemeCommand,
   toimgCommand,
   tovidCommand,
+  burikCommand,
   qrCommand,
   playCommand,
   bratCommand,
