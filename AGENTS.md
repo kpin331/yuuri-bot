@@ -45,11 +45,12 @@ When finished, give a short report with:
 - **What changed**: list of files and a one-line reason for each
 - **How it was verified**: which tests ran and their result
 - **Risks or leftovers**: anything uncertain or not done
-- **Suggested commit message**: one line, ready to copy
 
 ## 6. Git rules
 
-- **Do NOT run `git commit`, `git push`, or `git add`.** The user does this manually.
+- **Every change must be committed and pushed to GitHub, without exception.** Run `git add`, `git commit`, and `git push` after the change is verified.
+- The commit message must match the change and follow the commit message rules below.
+- Commit message rules: one line, conventional prefix (`feat`, `fix`, `docs`, `test`, `refactor`, `chore`), optional scope, imperative summary, no trailing period, under 72 characters. Example: `fix(wa): run .ts-test without the bot's .env`.
 - Read-only git commands are fine (`git status`, `git diff`, `git log`).
 - Never run destructive git commands (`git reset --hard`, `git clean`, force push, branch deletion).
 
