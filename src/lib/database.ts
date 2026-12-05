@@ -11,11 +11,11 @@ export const EXPORT_ROW_CAP = 50_000;
 export const DB_SESSION_TTL_MS = 5 * 60 * 1000;
 
 export const DB_TABLES = [
-  { name: "users", label: "Pengguna Telegram" },
-  { name: "activity", label: "Pesan harian Telegram" },
-  { name: "command_activity", label: "Penggunaan perintah Telegram" },
+  { name: "users", label: "Pengguna" },
+  { name: "activity", label: "Pesan harian" },
+  { name: "command_activity", label: "Penggunaan perintah" },
   { name: "command_states", label: "Status aktif/nonaktif perintah" },
-  { name: "bans", label: "Blokir Telegram" },
+  { name: "bans", label: "Blokir" },
   { name: "platform_quota", label: "Kuota semua platform" },
   { name: "wa_users", label: "Pengguna WhatsApp" },
   { name: "wa_activity", label: "Pesan harian WhatsApp" },

@@ -1,6 +1,6 @@
-// The shared caption/menu builders in src/lib produce Telegram HTML. WhatsApp
-// uses its own lightweight markup, so this converts the HTML we already build
-// into WhatsApp formatting instead of duplicating every caption.
+// The shared caption/menu builders produce HTML. WhatsApp uses its own
+// lightweight markup, so this converts the HTML we already build into
+// WhatsApp formatting instead of duplicating every caption.
 export function htmlToWhatsApp(input: string): string {
   return (
     input

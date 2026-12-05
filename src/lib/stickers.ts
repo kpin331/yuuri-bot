@@ -3,7 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { exec } from "./exec.js";
 import { TOOLS } from "./tools.js";
 
-// Telegram/WhatsApp sticker size budgets.
+// Sticker size budgets.
 const STATIC_LIMIT = 512 * 1024;
 const VIDEO_LIMIT = 256 * 1024;
 // WhatsApp animated stickers are animated WebP, capped at 1 MB.
@@ -98,9 +98,8 @@ export async function makeVideoSticker(input: string, output: string): Promise<v
   }
 }
 
-// Converts a short video into a 512x512 animated WebP sticker for WhatsApp
-// (WhatsApp stickers are always WebP, unlike Telegram's WebM), lowering quality
-// until it fits the size budget.
+// Converts a short video into a 512x512 animated WebP sticker for WhatsApp,
+// lowering quality until it fits the size budget.
 export async function makeAnimatedSticker(input: string, output: string): Promise<void> {
   const qualities = ["70", "55", "40", "25", "12"];
   for (const quality of qualities) {

@@ -7,7 +7,7 @@ import { isQuotaPackage, QUOTA_PACKAGES, quoteQuotaRefill } from "./quota-packag
 const money = (amount: number): string => `Rp${amount.toLocaleString("id-ID")}`;
 
 export function quotaPurchaseMessage(
-  platform: "telegram" | "whatsapp",
+  platform: "whatsapp",
   userId: string,
   role: Role,
   displayName: string | null,

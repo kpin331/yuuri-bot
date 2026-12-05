@@ -109,14 +109,13 @@ describe("whatsapp access control", () => {
     assert.equal(checkRateLimit("whatsapp", "u1", now + 61_000).allowed, true);
   });
 
-  it("does not count or block owner requests on either platform", () => {
+  it("does not count or block owner requests on WhatsApp", () => {
     setEnv("RATE_LIMIT", "1");
     setEnv("OWNER_ID", "12345");
     setEnv("OWNER_NUMBER", "+62 811-000");
     const now = Date.UTC(2026, 0, 1, 0, 0, 0);
 
     for (let index = 0; index < 5; index += 1) {
-      assert.equal(checkRateLimit("telegram", "12345", now).allowed, true);
       assert.equal(checkRateLimit("whatsapp", "62811000", now).allowed, true);
     }
     assert.equal(checkRateLimit("whatsapp", "regular-user", now).allowed, true);

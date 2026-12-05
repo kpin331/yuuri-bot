@@ -22,10 +22,6 @@ export function parseStickerLabel(input: string): StickerLabel | null {
   return { name, description };
 }
 
-export function telegramStickerId(uniqueId: string): string {
-  return uniqueId;
-}
-
 export function whatsappStickerId(message: WAMessage, downloaded?: Uint8Array): string | null {
   const sticker = normalizeMessageContent(message.message)?.stickerMessage;
   if (!sticker) return null;
@@ -35,21 +31,6 @@ export function whatsappStickerId(message: WAMessage, downloaded?: Uint8Array): 
       ? createHash("sha256").update(downloaded).digest("base64url")
       : null;
   return hash;
-}
-
-export function upsertTelegramSticker(
-  stickerId: string,
-  fileId: string,
-  label: StickerLabel,
-): boolean {
-  return saveStickerCatalogEntry({
-    platform: "telegram",
-    stickerId,
-    name: label.name,
-    description: label.description,
-    telegramFileId: fileId,
-    stickerData: null,
-  });
 }
 
 export function upsertWhatsAppSticker(
@@ -62,7 +43,6 @@ export function upsertWhatsAppSticker(
     stickerId,
     name: label.name,
     description: label.description,
-    telegramFileId: null,
     stickerData: media,
   });
 }

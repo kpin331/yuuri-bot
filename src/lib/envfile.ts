@@ -102,7 +102,7 @@ export function validateNumericId(value: string): string | null {
   if (!/^\d+$/.test(id)) {
     return "ID pemilik hanya boleh berisi angka. Kirim pesan ke @userinfobot untuk mengetahui ID Anda.";
   }
-  if (!Number.isSafeInteger(Number(id))) return "ID tersebut bukan ID pengguna Telegram yang valid.";
+  if (!Number.isSafeInteger(Number(id))) return "ID pemilik tidak valid.";
   return null;
 }
 

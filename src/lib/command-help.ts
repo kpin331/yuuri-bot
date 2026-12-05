@@ -1,4 +1,4 @@
-export type HelpPlatform = "telegram" | "whatsapp";
+export type HelpPlatform = "whatsapp";
 
 interface HelpEntry {
   name: string;
@@ -89,8 +89,7 @@ for (const entry of ENTRIES) {
 }
 
 export function commandHelpNames(platform: HelpPlatform): string[] {
-  return ENTRIES.filter((entry) => (platform === "telegram" ? entry.telegram : entry.whatsapp))
-    .map((entry) => entry.name);
+  return ENTRIES.filter((entry) => Boolean(entry.whatsapp)).map((entry) => entry.name);
 }
 
 export function formatCommandHelp(
@@ -101,15 +100,15 @@ export function formatCommandHelp(
   const target = input.trim().split(/\s+/, 1)[0] ?? "";
   const name = target.replace(/^[/.$!]+/, "").replace(/@[A-Za-z0-9_]+$/, "").toLowerCase();
   if (!name) {
-    const usage = platform === "telegram" ? "/cara_pakai <command>" : `${commandPrefix}cara-pakai <command>`;
+    const usage = `${commandPrefix}cara-pakai <command>`;
     const examples = commandHelpNames(platform).join(", ");
     return `Cara pakai: ${usage}\nCommand yang tersedia: ${examples}`;
   }
 
   const entry = BY_NAME.get(name);
   if (!entry) return `Cara pakai command "${name}" belum tersedia.`;
-  const templates = platform === "telegram" ? entry.telegram : entry.whatsapp;
-  if (!templates) return `Command "${entry.name}" hanya tersedia di ${platform === "telegram" ? "WhatsApp" : "Telegram"}.`;
+  const templates = entry.whatsapp;
+  if (!templates) return `Command "${entry.name}" hanya tersedia di WhatsApp.`;
   const usages = templates.map((usage) => usage.replaceAll("{{p}}", commandPrefix));
   const lines = [
     `Command: ${entry.name}`,
@@ -117,7 +116,7 @@ export function formatCommandHelp(
     ...usages.slice(1).map((usage) => `Cara lain: ${usage}`),
     `Cara kerja: ${entry.description}`,
   ];
-  if (entry.example) lines.push(`Contoh: ${entry.example.replaceAll("{{p}}", platform === "telegram" ? "/" : commandPrefix)}`);
+  if (entry.example) lines.push(`Contoh: ${entry.example.replaceAll("{{p}}", commandPrefix)}`);
   if (platform === "whatsapp" && ["fb", "ig", "dl"].includes(entry.name)) {
     lines.push(`Video Facebook/Instagram: maksimal 720p, atau 1080p dengan -hd. Contoh: ${commandPrefix}${entry.name} -hd <tautan>. Bisa juga membalas tautan. Resolusi sumber tidak diperbesar.`);
   }

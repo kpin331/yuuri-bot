@@ -65,7 +65,7 @@ const privateHistoryGenerations = new Map<string, number>();
 
 export async function resetGeminiHistory(
   scope: "global" | "private",
-  platform?: "telegram" | "whatsapp",
+  platform?: "whatsapp",
   userId?: string,
   chatId?: string,
 ): Promise<void> {
@@ -189,7 +189,7 @@ async function requestReply(
 }
 
 export async function generateGeminiReply(
-  platform: "telegram" | "whatsapp",
+  platform: "whatsapp",
   userId: string,
   prompt: string,
   chatId?: string,

@@ -1,5 +1,5 @@
 export interface PanelCommand {
-  platform: "telegram" | "whatsapp";
+  platform: "whatsapp";
   messageId: string;
   chatId: string;
   userId: string;
@@ -24,8 +24,8 @@ export function recordPanelCommand(event: PanelCommand): void {
   process.send({ type: "panel-command", event: { ...event, text: redactPanelText(event.text) } }, () => {});
 }
 
-export interface PanelTarget { platform: "telegram" | "whatsapp"; id: string; ready: boolean }
-export interface PanelSend { platform: "telegram" | "whatsapp"; id: string; text: string; media: { path: string; mime: string } | null }
+export interface PanelTarget { platform: "whatsapp"; id: string; ready: boolean }
+export interface PanelSend { platform: "whatsapp"; id: string; text: string; media: { path: string; mime: string } | null }
 export function registerPanelBridge(adapter: { targets: () => PanelTarget[]; send: (input: PanelSend) => Promise<unknown> }): () => void {
   if (!process.connected) return () => {};
   const listener = async (message: unknown): Promise<void> => {

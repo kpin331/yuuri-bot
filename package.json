@@ -20,7 +20,6 @@
     "@whiskeysockets/baileys": "^7.0.0-rc14",
     "dotenv": "^16.4.7",
     "exceljs": "^4.4.0",
-    "grammy": "^1.46.0",
     "jsqr": "^1.4.0",
     "pino": "^10.4.0",
     "pngjs": "^7.0.0",

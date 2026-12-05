@@ -8,8 +8,7 @@ import QRCode from "qrcode";
 import { exec } from "./exec.js";
 import { TOOLS } from "./tools.js";
 
-// QR generation goes through the qrcode package. The image is a PNG because
-// Telegram and WhatsApp both accept it without conversion.
+// QR generation goes through the qrcode package. The image is a PNG.
 export function generateQr(text: string): Promise<Buffer> {
   return QRCode.toBuffer(text, {
     type: "png",

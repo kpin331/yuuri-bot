@@ -200,7 +200,6 @@ export function totalDebt(platform: string, userId: string): number {
 }
 
 export interface LoanReminderSenders {
-  telegram?: (userId: string, text: string) => Promise<void>;
   whatsapp: (userId: string, text: string) => Promise<void>;
 }
 
@@ -212,7 +211,8 @@ export function startLoanReminderScheduler(senders: LoanReminderSenders, interva
     running = true;
     try {
       for (const loan of getDueLoanReminders()) {
-        const sender = loan.platform === "telegram" ? senders.telegram : loan.platform === "whatsapp" ? senders.whatsapp : null;
+        if (loan.platform !== "whatsapp") continue;
+        const sender = senders.whatsapp;
         if (!sender || !freezeDueLoan(loan)) continue;
         const message = `Peringatan: pinjaman Rp${loan.principal.toLocaleString("id-ID")} sudah jatuh tempo. Saldo wallet dibekukan. Lunasi sisa Rp${loan.remaining.toLocaleString("id-ID")} dengan pinjam bayar <jumlah>.`;
         try {

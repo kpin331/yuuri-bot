@@ -1,14 +1,13 @@
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
-import { InputFile, type Bot } from "grammy";
 import { setRemainingQuotaForKnownUsers } from "../core/access.js";
 import { getAdminQuota, getDefaultQuota, isOwner } from "../lib/config.js";
 import { exec } from "../lib/exec.js";
 import { writeLog } from "../lib/runtime.js";
 import { splitStatusMessage } from "../lib/system-status.js";
 
-export type ShellPlatform = "telegram" | "whatsapp";
+export type ShellPlatform = "whatsapp";
 
 export interface ShellMessageContext {
   platform: ShellPlatform;
@@ -45,32 +44,6 @@ export function isBotPaused(): boolean {
 
 export function isShellResumeCommand(text: string): boolean {
   return /^\$SHELL\s+-E\s+resume\s*$/i.test(text.trim());
-}
-
-export function registerShell(bot: Bot): void {
-  bot.on("message", async (ctx, next) => {
-    const message = ctx.message;
-    const text = message.text ?? message.caption;
-    if (text === undefined) return next();
-    const chat = ctx.chat;
-    if (!chat) return next();
-
-    const handled = await handleShellMessage({
-      platform: "telegram",
-      userId: String(ctx.from?.id ?? ""),
-      chatId: String(chat.id),
-      isOwner: isOwner(ctx.from?.id),
-      isPrivate: chat.type === "private",
-      text,
-      reply: async (value) => {
-        await ctx.reply(value);
-      },
-      sendSecretPhoto: async (path, index, total) => {
-        await ctx.api.sendPhoto(chat.id, new InputFile(path), { caption: `Foto ${index}/${total}` });
-      },
-    });
-    if (!handled) await next();
-  });
 }
 
 export async function handleShellMessage(context: ShellMessageContext): Promise<boolean> {

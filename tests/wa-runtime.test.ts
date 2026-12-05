@@ -36,7 +36,7 @@ describe("WhatsApp-only runtime", () => {
       try {
         await new Promise(resolve => setImmediate(resolve));
         assert.deepEqual(recipients, ["whatsapp-user@s.whatsapp.net"]);
-        assert.deepEqual(getDueLoanReminders().map(loan => loan.platform), ["telegram"]);
+        assert.deepEqual(getDueLoanReminders().map(loan => loan.platform).sort(), ["telegram"]);
         assert.equal(isBalanceFrozen("telegram-user"), false);
       } finally {
         await bot.close();

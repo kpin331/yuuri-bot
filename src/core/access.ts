@@ -133,9 +133,6 @@ export function checkRateLimit(
   userId: string,
   now: number = Date.now(),
 ): RateResult {
-  if (platform === "telegram" && /^\d+$/.test(userId) && isOwner(Number(userId))) {
-    return { allowed: true, retryAfterSeconds: 0 };
-  }
   if (platform === "whatsapp" && getOwnerNumbers().includes(userId)) {
     return { allowed: true, retryAfterSeconds: 0 };
   }
@@ -205,14 +202,7 @@ export function resetAllQuotas(now: number = Date.now()): QuotaResetEntry[] {
   const entries: QuotaResetEntry[] = [];
 
   for (const row of listQuotaRows()) {
-    const telegramUserId = Number(row.userId);
-    const role = row.platform === "telegram"
-      ? isOwner(telegramUserId)
-        ? "owner"
-        : isAdmin(telegramUserId)
-          ? "admin"
-          : "member"
-      : resolveRole(row.userId, false);
+    const role = resolveRole(row.userId, false);
     if (role === "owner") continue;
 
     const limit = roleLimit(role);
@@ -250,8 +240,7 @@ export function setRemainingQuotaForKnownUsers(quotaLeft: number, now: number = 
   const rows = listQuotaRows();
   let affected = 0;
   for (const row of rows) {
-    if (row.platform === "telegram" && isOwner(Number(row.userId))) continue;
-    if (row.platform === "whatsapp" && resolveRole(row.userId, false) === "owner") continue;
+    if (resolveRole(row.userId, false) === "owner") continue;
     setQuotaRow({
       platform: row.platform,
       userId: row.userId,

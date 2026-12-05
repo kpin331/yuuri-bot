@@ -251,11 +251,10 @@ export function initDatabase(path: string = getDbPath()): void {
     );
 
     CREATE TABLE IF NOT EXISTS sticker_catalog (
-      platform TEXT NOT NULL CHECK(platform IN ('telegram', 'whatsapp')),
+      platform TEXT NOT NULL CHECK(platform = 'whatsapp'),
       sticker_id TEXT NOT NULL,
       name TEXT NOT NULL COLLATE NOCASE,
       description TEXT NOT NULL,
-      telegram_file_id TEXT,
       sticker_data BLOB,
       updated_at INTEGER NOT NULL,
       PRIMARY KEY(platform, sticker_id),
@@ -402,17 +401,6 @@ export function findUsersByName(name: string): UserRecord[] {
     OR lower(COALESCE(username, '')) = ? ORDER BY user_id LIMIT 10`)
     .all(normalized, normalized.replace(/^@/, ""))
     .map((row) => toRecord(row as Record<string, unknown>));
-}
-
-export function hasTelegramUser(userId: string): boolean {
-  if (!db || !/^\d+$/.test(userId)) return false;
-  return db.prepare("SELECT 1 AS found FROM users WHERE user_id=?").get(Number(userId)) !== undefined;
-}
-
-export function listTelegramUserIds(): string[] {
-  if (!db) return [];
-  return db.prepare("SELECT user_id FROM users ORDER BY user_id")
-    .all().map((row) => String(row.user_id));
 }
 
 // === Command enable/disable state ===
@@ -575,8 +563,7 @@ export function setQuotaRow(input: {
 
 // === WhatsApp statistics and bans ===
 // WhatsApp users are keyed by phone-number digits (or a LID) as TEXT, so they
-// need their own tables. They mirror the Telegram ones above but stay separate
-// to avoid mixing numeric Telegram IDs with WhatsApp identifiers.
+// need their own tables, separate from user tables.
 
 export interface WaUserRecord {
   userId: string;
@@ -754,11 +741,10 @@ export function removeWaBan(userId: string): boolean {
 }
 
 export interface StickerCatalogEntry {
-  platform: "telegram" | "whatsapp";
+  platform: "whatsapp";
   stickerId: string;
   name: string;
   description: string;
-  telegramFileId: string | null;
   stickerData: Uint8Array | null;
 }
 
@@ -767,12 +753,11 @@ export function saveStickerCatalogEntry(entry: StickerCatalogEntry): boolean {
   try {
     db.prepare(
       `INSERT INTO sticker_catalog
-       (platform, sticker_id, name, description, telegram_file_id, sticker_data, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+       (platform, sticker_id, name, description, sticker_data, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(platform, sticker_id) DO UPDATE SET
          name = excluded.name,
          description = excluded.description,
-         telegram_file_id = excluded.telegram_file_id,
          sticker_data = excluded.sticker_data,
          updated_at = excluded.updated_at`,
     ).run(
@@ -780,7 +765,6 @@ export function saveStickerCatalogEntry(entry: StickerCatalogEntry): boolean {
       entry.stickerId,
       entry.name.trim(),
       entry.description.trim(),
-      entry.telegramFileId,
       entry.stickerData,
       Date.now(),
     );
@@ -794,12 +778,12 @@ export function saveStickerCatalogEntry(entry: StickerCatalogEntry): boolean {
 }
 
 export function getStickerCatalogEntry(
-  platform: "telegram" | "whatsapp",
+  platform: "whatsapp",
   stickerId: string,
 ): StickerCatalogEntry | null {
   if (!db) return null;
   const row = db.prepare(
-    "SELECT platform, sticker_id, name, description, telegram_file_id, sticker_data FROM sticker_catalog WHERE platform = ? AND sticker_id = ?",
+    "SELECT platform, sticker_id, name, description, sticker_data FROM sticker_catalog WHERE platform = ? AND sticker_id = ?",
   ).get(platform, stickerId);
   if (!row) return null;
   const data = row.sticker_data;
@@ -808,15 +792,14 @@ export function getStickerCatalogEntry(
     stickerId: String(row.sticker_id),
     name: String(row.name),
     description: String(row.description),
-    telegramFileId: (row.telegram_file_id as string | null) ?? null,
     stickerData: data instanceof Uint8Array ? new Uint8Array(data) : null,
   };
 }
 
-export function listStickerCatalog(platform: "telegram" | "whatsapp"): StickerCatalogEntry[] {
+export function listStickerCatalog(platform: "whatsapp"): StickerCatalogEntry[] {
   if (!db) return [];
   return db.prepare(
-    "SELECT platform, sticker_id, name, description, telegram_file_id, sticker_data FROM sticker_catalog WHERE platform = ? ORDER BY name LIMIT 100",
+    "SELECT platform, sticker_id, name, description, sticker_data FROM sticker_catalog WHERE platform = ? ORDER BY name LIMIT 100",
   ).all(platform).map((row) => {
     const data = row.sticker_data;
     return {
@@ -824,7 +807,6 @@ export function listStickerCatalog(platform: "telegram" | "whatsapp"): StickerCa
       stickerId: String(row.sticker_id),
       name: String(row.name),
       description: String(row.description),
-      telegramFileId: (row.telegram_file_id as string | null) ?? null,
       stickerData: data instanceof Uint8Array ? new Uint8Array(data) : null,
     };
   });

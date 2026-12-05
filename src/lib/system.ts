@@ -58,8 +58,8 @@ async function describeStorage(): Promise<string> {
   }
 }
 
-// Builds the system report shared by the Telegram and WhatsApp "$sys"/".sys"
-// commands. Returns HTML; the WhatsApp adapter converts it to WhatsApp markup.
+// Builds the system report for the "$sys"/".sys" commands. Returns HTML; the
+// WhatsApp adapter converts it to WhatsApp markup.
 export async function buildSystemReport(): Promise<string> {
   const cpuList = cpus();
   const cpuModel = cpuList[0]?.model.trim() || "Tidak diketahui";

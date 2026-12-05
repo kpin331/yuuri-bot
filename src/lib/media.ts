@@ -1,6 +1,5 @@
-import { readdir, readFile, stat, statfs, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { extname, join } from "node:path";
-import type { Bot } from "grammy";
 import type { MediaInfo } from "./info.js";
 
 export type MediaKind = "photo" | "video";
@@ -120,30 +119,7 @@ export async function collectInfos(dir: string): Promise<Map<string, unknown>> {
   return map;
 }
 
-export async function downloadTelegramFile(
-  bot: Bot,
-  fileId: string,
-  destPath: string,
-): Promise<void> {
-  const file = await bot.api.getFile(fileId);
-  if (!file.file_path) {
-    throw new Error("Telegram tidak memberikan lokasi file.");
-  }
-  const url = `https://api.telegram.org/file/bot${bot.token}/${file.file_path}`;
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Gagal mengunduh file: ${response.status} ${response.statusText}`);
-  }
-  const buffer = Buffer.from(await response.arrayBuffer());
-  await writeFile(destPath, buffer);
-}
-
 const DEFAULT_MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
-
-// The official Telegram cloud Bot API rejects uploads larger than 50 MB.
-// Uploading larger files (as the 200 MB application default allows) requires a
-// self-hosted local Bot API server, which the transport also must support.
-export const TELEGRAM_CLOUD_UPLOAD_LIMIT_BYTES = 50 * 1024 * 1024;
 
 function resolveMaxUploadBytes(): number {
   const raw = process.env.MAX_UPLOAD_MB?.trim();

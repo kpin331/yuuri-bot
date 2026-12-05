@@ -33,7 +33,7 @@ import { rollCommand } from "./roll.js";
 import { calcCommand, chooseCommand, flipCommand } from "./quick-tools.js";
 import { base64Command, hashCommand, timeCommand, uuidCommand } from "./text-tools.js";
 
-// Every WhatsApp command, in menu order. Command names match the Telegram ones
+// Every WhatsApp command, in menu order.
 // so the shared enable/disable state applies to both platforms.
 const ALL: WaCommand[] = [
   menuCommand,
