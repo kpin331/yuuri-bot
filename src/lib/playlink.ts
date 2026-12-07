@@ -162,12 +162,14 @@ export function parsePlayLink(input: string): PlayLinkParse {
 
 // --- Duration limit ---
 
+export const DURATION_LIMIT_MESSAGE = "Durasi terlalu panjang!";
+
 export function durationLimitError(meta: PlayMeta, maxMinutes: number): string | null {
   if (!Number.isFinite(maxMinutes) || maxMinutes <= 0) return null;
   const { duration } = meta;
   if (typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0) return null;
   if (duration <= maxMinutes * 60) return null;
-  return `Durasi lagu sekitar ${Math.round(duration / 60)} menit, melebihi batas ${maxMinutes} menit.`;
+  return DURATION_LIMIT_MESSAGE;
 }
 
 // --- Resolution ---

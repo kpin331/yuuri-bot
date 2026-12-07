@@ -1,8 +1,9 @@
-import { addWalletMoney, exchangePoints, getWallet, isBalanceFrozen, transferBank, transferWallet, MIN_TRANSACTION, MAX_TRANSACTION, MAX_BANK_TRANSACTION } from "./casino-storage.js";
+import { addWalletMoney, exchangePoints, getWallet, isBalanceFrozen, transferBank, transferWallet, MIN_TRANSACTION, MAX_TRANSACTION } from "./casino-storage.js";
 import { borrowLoan, getActiveLoans, MAX_ACTIVE_LOANS, MAX_LOAN_AMOUNT, repayAllLoans, repayLoan, reconcileBalanceFreeze, totalDebt } from "./loans.js";
 
 const money = (amount: number): string => `Rp${amount.toLocaleString("id-ID")}`;
 const transactionRange = (max = MAX_TRANSACTION) => `Jumlah transaksi harus berupa Rupiah bulat antara ${money(MIN_TRANSACTION)} dan ${money(max)}.`;
+const bankTransactionRange = `Jumlah transaksi minimal ${money(MIN_TRANSACTION)}, tanpa batas maksimum.`;
 const packages = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
 
 export function parseMoneyAmount(raw: string): number | null {
@@ -52,7 +53,7 @@ export function bankMessage(userId: string, args: string, prefix: string): strin
       `Saldo bank: ${money(wallet.bankBalance)}`,
       `Setor: ${prefix}bank deposit <jumlah>`,
       `Tarik: ${prefix}bank tarik <jumlah>`,
-      transactionRange(MAX_BANK_TRANSACTION),
+      bankTransactionRange,
     ].join("\n");
   }
   if (parts.length !== 2 || !/^(deposit|tarik)$/i.test(parts[0] ?? "")) {
@@ -70,7 +71,7 @@ export function bankMessage(userId: string, args: string, prefix: string): strin
         ? `⚠️ Saldo wallet tidak cukup. Saldo wallet: ${money(wallet.balance)}.`
         : `⚠️ Saldo bank tidak cukup. Saldo bank: ${money(wallet.bankBalance)}.`;
     }
-    if (result.reason === "invalid") return transactionRange(MAX_BANK_TRANSACTION);
+    if (result.reason === "invalid") return bankTransactionRange;
     if (result.reason === "limit") return "Transaksi melewati batas angka yang aman.";
     return "Penyimpanan kasino belum siap.";
   }

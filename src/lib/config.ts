@@ -130,11 +130,11 @@ export function getAdminQuota(): number {
 
 // Rate limit: at most RATE_LIMIT requests per RATE_WINDOW_SECONDS per user.
 export function getRateLimit(): number {
-  return positiveInt(process.env.RATE_LIMIT, 5);
+  return positiveInt(process.env.RATE_LIMIT, 3);
 }
 
 export function getRateWindowSeconds(): number {
-  return positiveInt(process.env.RATE_WINDOW_SECONDS, 10);
+  return positiveInt(process.env.RATE_WINDOW_SECONDS, 30);
 }
 
 // How long a WhatsApp media upload may run before the bot reports a timeout.

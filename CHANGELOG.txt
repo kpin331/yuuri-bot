@@ -1,5 +1,11 @@
 changelog
 ubah:
+- Batas permintaan menjadi 3 permintaan per 30 detik.
+- Batas maksimum setor dan tarik bank dihapus, minimum Rp1.000 tetap berlaku.
+- Deteksi durasi media .play kini menolak pilihan yang terlalu panjang dengan pesan "Durasi terlalu panjang!".
+---
+changelog
+ubah:
 - Peluang menang semua permainan kasino virtual kini dapat diatur dan bawaannya menjadi 50 persen.
 tambah:
 - Backup basis data otomatis setiap 10-20 menit ke D:\DBbackup dengan nama tanggal dan jam, menyimpan tiga hari terakhir.

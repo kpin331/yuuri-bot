@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { getCommandPrefix } from "../../../lib/config.js";
+import { getCommandPrefix, getMaxDurationMinutes } from "../../../lib/config.js";
 import { exceedsUploadLimit, uploadLimitError } from "../../../lib/media.js";
 import {
   buildPlayCaption,
@@ -7,7 +7,7 @@ import {
   type PlayKind,
   type PlayMeta,
 } from "../../../lib/play.js";
-import { parsePlayLink, resolvePlayInput } from "../../../lib/playlink.js";
+import { DURATION_LIMIT_MESSAGE, durationLimitError, parsePlayLink, resolvePlayInput } from "../../../lib/playlink.js";
 import { fetchPlayThumbnail } from "../../../lib/play-thumbnail.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
@@ -188,6 +188,11 @@ export async function maybeHandlePlayReply(message: IncomingMessage): Promise<bo
     }
 
     const selected = session.results[num - 1]!;
+    const maxMinutes = getMaxDurationMinutes();
+    if (durationLimitError({ title: selected.title, duration: selected.duration }, maxMinutes)) {
+      await sendText(reply, DURATION_LIMIT_MESSAGE);
+      return true;
+    }
     await withProcessingReaction(message, async () => {
       const probed = await probeMeta(selected.url);
       const meta = probed
@@ -199,6 +204,10 @@ export async function maybeHandlePlayReply(message: IncomingMessage): Promise<bo
           webpageUrl: selected.url,
           thumbnail: selected.thumbnail,
         };
+      if (durationLimitError(meta, maxMinutes)) {
+        await sendText(reply, DURATION_LIMIT_MESSAGE);
+        return false;
+      }
       session.selected = selected;
       session.meta = meta;
       session.stage = "format";

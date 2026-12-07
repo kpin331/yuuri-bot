@@ -13,6 +13,7 @@ import {
   getOwnerNumbers,
   getPairingNumber,
   getRateLimit,
+  getRateWindowSeconds,
   getSpotifyClientId,
   getSpotifyClientSecret,
   getTimezone,
@@ -32,6 +33,7 @@ const KEYS = [
   "DEFAULT_QUOTA",
   "ADMIN_QUOTA",
   "RATE_LIMIT",
+  "RATE_WINDOW_SECONDS",
   "MEDIA_SEND_TIMEOUT_SECONDS",
   "TIMEZONE",
   "EVERYONE",
@@ -89,14 +91,17 @@ describe("whatsapp config", () => {
   it("falls back for invalid quota and rate values", () => {
     assert.equal(getDefaultQuota(), 50);
     assert.equal(getAdminQuota(), 30);
-    assert.equal(getRateLimit(), 5);
+    assert.equal(getRateLimit(), 3);
+    assert.equal(getRateWindowSeconds(), 30);
 
     process.env.DEFAULT_QUOTA = "5";
     process.env.ADMIN_QUOTA = "0";
     process.env.RATE_LIMIT = "abc";
+    process.env.RATE_WINDOW_SECONDS = "0";
     assert.equal(getDefaultQuota(), 5);
     assert.equal(getAdminQuota(), 30);
-    assert.equal(getRateLimit(), 5);
+    assert.equal(getRateLimit(), 3);
+    assert.equal(getRateWindowSeconds(), 30);
   });
 
   it("defaults the media send timeout and reads an override", () => {

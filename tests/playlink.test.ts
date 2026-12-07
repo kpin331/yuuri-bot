@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  DURATION_LIMIT_MESSAGE,
   durationLimitError,
   parsePlayLink,
   PLAYLIST_MESSAGE,
@@ -130,9 +131,7 @@ describe("durationLimitError", () => {
   });
 
   it("returns a message when over the limit", () => {
-    const message = durationLimitError({ title: "x", duration: 900 }, 10);
-    assert.ok(message && message.includes("15 menit"));
-    assert.ok(message.includes("batas 10 menit"));
+    assert.equal(durationLimitError({ title: "x", duration: 900 }, 10), DURATION_LIMIT_MESSAGE);
   });
 
   it("ignores the check when the limit is disabled", () => {

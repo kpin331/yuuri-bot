@@ -7,7 +7,6 @@ export interface BlackjackState { bet: number; hand: number[]; dealer: number[] 
 
 // Batas transaksi ekonomi per aksi (transfer, setor/tarik bank, add money).
 export const MIN_TRANSACTION = 1_000;
-export const MAX_BANK_TRANSACTION = 500_000_000;
 export const MAX_TRANSACTION = 3_000_000;
 
 export type WalletOperationResult =
@@ -168,7 +167,7 @@ export function exchangePoints(userId: string, points: number): WalletOperationR
 export function transferBank(userId: string, action: "deposit" | "withdraw", amount: number): WalletOperationResult {
   const db = getDb();
   if (!db) return { ok: false, reason: "not-ready" };
-  if (!Number.isSafeInteger(amount) || amount < MIN_TRANSACTION || amount > MAX_BANK_TRANSACTION) return { ok: false, reason: "invalid" };
+  if (!Number.isSafeInteger(amount) || amount < MIN_TRANSACTION) return { ok: false, reason: "invalid" };
 
   db.exec("BEGIN IMMEDIATE");
   try {
