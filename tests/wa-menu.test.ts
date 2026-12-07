@@ -126,6 +126,10 @@ describe("whatsapp menu", () => {
     assert.ok(menu.includes("$addmoney <target> <jumlah>"));
     assert.ok(menu.includes("$bc <pesan>"));
     assert.ok(menu.includes("#git"));
+    const systemStart = menu.indexOf("<⚙️ Sistem>");
+    assert.ok(systemStart >= 0);
+    assert.match(menu.slice(systemStart), /\.chance <0-100> - Atur peluang menang judi/);
+    assert.doesNotMatch(menu.slice(0, systemStart), /\.chance /);
     for (const title of [
       "📋 Umum", "🎮 Game", "🏷️ Stiker", "🤖 AI & Persona", "🛠️ Alat", "🎬 Multimedia",
       "🎲 Kasino virtual", "💰 Keuangan virtual", "📥 Pengunduh", "🖼️ Pencarian Gambar", "🛡️ Moderasi", "⚙️ Sistem",

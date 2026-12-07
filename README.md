@@ -87,6 +87,7 @@ Command berikut khusus pemilik.
 | `$aireset` | Menghapus riwayat percakapan AI sesuai cakupan yang dipilih. |
 | `$add-personality`, `$switch-personality` | Menyimpan persona AI atau mengaktifkan persona lain. Pergantian persona mereset riwayat AI semua chat. |
 | `$sys` | Menampilkan informasi sistem host bot. |
+| `.chance` | Mengatur peluang menang semua permainan kasino virtual dari 0 sampai 100 persen. Khusus pemilik. |
 | `$purge` | Menghapus file media dari folder penyimpanan media bot. |
 | `$SHELL` | Mengelola jeda bot (`-E pause`, `-E resume`), sisa kuota (`-E SetQuota`), dan pengiriman foto dari `secrets` setelah verifikasi PIN di chat pribadi (`-E secret`). |
 | `POWERSHELL:` | Menjalankan perintah di sesi PowerShell baru pada host Windows. |
@@ -128,6 +129,12 @@ Biarkan terminal terbuka. Kirim `.menu` dari akun lain ke akun WhatsApp yang dit
 | `npm start -- -S --log --changelog` | Menggabungkan opsi. Saat pemilik mengirim `.menu`, bot dapat mengirim `CHANGELOG.txt` ke grup WhatsApp di `ALLOWED_GROUPS`. |
 
 Log jaringan mencatat host tujuan, IP hasil DNS, status, durasi, dan ukuran transfer jika tersedia. IP antarmuka lokal merujuk ke mesin bot. WhatsApp tidak memberikan IP pengirim. Log program eksternal mencatat status keluar dan ukuran output tanpa menyimpan argumen mentah.
+
+### Backup basis data
+
+Selama bot berjalan, bot membuat cadangan SQLite ke `D:\DBbackup` setiap 10 sampai 20 menit. Nama file memakai tanggal dan jam, misalnya `bot-2026-12-07_14-30-00.db`. Cadangan memakai snapshot konsisten, jadi aman dibuat saat bot melayani pesan.
+
+Bot menyimpan cadangan tiga hari terakhir dan menghapus file yang lebih tua. Ubah folder dengan `BOT_BACKUP_DIR` dan masa simpan dengan `BOT_BACKUP_RETENTION_DAYS` di `.env`. Cadangan hanya dibuat selama proses bot hidup.
 
 ## Kompatibilitas
 

@@ -1,6 +1,7 @@
 import { config } from "dotenv";
-import { getOwnerNumbers } from "./lib/config.js";
-import { closeDatabase, initDatabase } from "./lib/db.js";
+import { getBackupDirectory, getBackupRetentionDays, getOwnerNumbers } from "./lib/config.js";
+import { closeDatabase, initDatabase, isDatabaseReady } from "./lib/db.js";
+import { startDatabaseBackupScheduler } from "./lib/db-backup.js";
 import { checkRequiredTools, TOOLS } from "./lib/tools.js";
 import { startWhatsApp } from "./whatsapp.js";
 import { configureRuntime, flushRuntimeLogs, flushRuntimeMedia, logRuntimeEnvironment, parseRuntimeArgs, runtimeOptions, writeLog } from "./lib/runtime.js";
@@ -41,6 +42,14 @@ try {
   console.warn(`Peringatan: basis data penyimpanan tidak dapat dibuka (${reason}). Statistik pengguna tidak tersedia.`);
 }
 
+let stopDatabaseBackups: (() => Promise<void>) | null = null;
+if (isDatabaseReady()) {
+  stopDatabaseBackups = startDatabaseBackupScheduler();
+  console.log(
+    `Backup basis data otomatis: ${getBackupDirectory()} (setiap 10-20 menit, simpan ${getBackupRetentionDays()} hari).`,
+  );
+}
+
 const whatsapp = startWhatsApp();
 
 let shuttingDown = false;
@@ -52,6 +61,7 @@ const shutdown = async (): Promise<void> => {
     await whatsapp.close();
   } finally {
     await flushRuntimeMedia();
+    if (stopDatabaseBackups) await stopDatabaseBackups();
     closeDatabase();
     await flushRuntimeLogs();
   }

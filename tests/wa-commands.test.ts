@@ -35,6 +35,8 @@ describe("whatsapp command registry", () => {
     assert.equal(findCommand("broadcast")?.name, "bc");
     assert.equal(findCommand("nope"), undefined);
     assert.equal(findCommand("bangroup")?.adminOnly, true);
+    assert.equal(findCommand("chance")?.name, "chance");
+    assert.equal(findCommand("chance")?.ownerOnly, true);
     assert.equal(findCommand("roll")?.name, "roll");
     assert.equal(findCommand("flip")?.name, "flip");
     assert.equal(findCommand("choose")?.name, "choose");

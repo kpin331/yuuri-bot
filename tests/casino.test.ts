@@ -4,6 +4,7 @@ import { closeDatabase, initDatabase } from "../src/lib/db.js";
 import { addXp } from "../src/lib/xp-storage.js";
 import { awardLevels, changeBalance, clearBlackjack, getBlackjack, getWallet, saveBlackjack } from "../src/lib/casino-storage.js";
 import { playCasino, validateCasino, rollCasinoWin, type CasinoGame } from "../src/lib/casino.js";
+import { getCasinoWinChance, setCasinoWinChance } from "../src/lib/casino-settings.js";
 import { checkRateLimit, resetRateLimits } from "../src/core/access.js";
 import { formatCommandHelp } from "../src/lib/command-help.js";
 
@@ -85,13 +86,22 @@ describe("virtual casino and points", () => {
     }
   });
 
-  it("uses a strict 55 percent threshold and pays exactly 55 of 100 sampled outcomes per game", () => {
+  it("uses the configured win chance and pays exactly that share of sampled outcomes per game", () => {
     const original = Math.random;
     try {
-      Math.random = () => 0.549999;
+      assert.equal(getCasinoWinChance(), 50);
+      Math.random = () => 0.499999;
       assert.equal(rollCasinoWin(), true);
-      Math.random = () => 0.55;
+      Math.random = () => 0.5;
       assert.equal(rollCasinoWin(), false);
+
+      assert.equal(setCasinoWinChance(30), true);
+      assert.equal(getCasinoWinChance(), 30);
+      Math.random = () => 0.299999;
+      assert.equal(rollCasinoWin(), true);
+      Math.random = () => 0.3;
+      assert.equal(rollCasinoWin(), false);
+
       const cases: Array<[CasinoGame, string]> = [["slot", "100"], ["coin", "100 cara"], ["coin", "100 angka"], ["roulette", "100 merah"], ["roulette", "100 hitam"], ["roulette", "100 0"], ["roulette", "100 36"], ["blackjack", "100"]];
       for (const [game, args] of cases) {
         let wins = 0;
@@ -107,7 +117,7 @@ describe("virtual casino and points", () => {
           Math.random = () => rolls++ === 0 ? sample / 100 : 0;
           const reply = playCasino(game, game === "blackjack" ? "stand" : args, user);
           const after = getWallet(user)!.balance;
-          if (sample < 55) {
+          if (sample < 30) {
             wins++;
             assert.ok(after > before, `${game}: ${reply}`);
             assert.match(reply, /menang/i);
@@ -121,9 +131,12 @@ describe("virtual casino and points", () => {
             assert.equal(getWallet(user)!.balance, after);
           }
         }
-        assert.equal(wins, 55);
+        assert.equal(wins, 30);
       }
-    } finally { Math.random = original; }
+    } finally {
+      Math.random = original;
+      setCasinoWinChance(50);
+    }
   });
 
   it("persists blackjack between actions and clears a finished hand", () => {
@@ -145,7 +158,7 @@ describe("virtual casino and points", () => {
     try {
       for (const win of [true, false]) {
         const naturalUser = `natural-${win}`;
-        const values = [0, 0.75, 0.4, 0.4, win ? 0.54 : 0.55];
+        const values = [0, 0.75, 0.4, 0.4, win ? 0.49 : 0.5];
         Math.random = () => values.shift() ?? 0.99;
         playCasino("blackjack", "100", naturalUser);
         assert.equal(getWallet(naturalUser)!.balance, win ? 100_150 : 99_900);
@@ -154,7 +167,7 @@ describe("virtual casino and points", () => {
           const user = `${hand}-${win}`;
           changeBalance(user, -100);
           saveBlackjack(user, { bet: 100, hand, dealer: [10, 10] });
-          const draws = [0.4, win ? 0.54 : 0.55];
+          const draws = [0.4, win ? 0.49 : 0.5];
           Math.random = () => draws.shift() ?? 0.99;
           playCasino("blackjack", "hit", user);
           assert.equal(getWallet(user)!.balance, win ? 100_100 : 99_900);

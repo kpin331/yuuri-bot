@@ -3,6 +3,8 @@ import { describe, it, beforeEach, afterEach } from "node:test";
 import {
   getAdminNumbers,
   getAdminQuota,
+  getBackupDirectory,
+  getBackupRetentionDays,
   getCommandPrefix,
   getDefaultQuota,
   getImpersonateTarget,
@@ -33,6 +35,8 @@ const KEYS = [
   "MEDIA_SEND_TIMEOUT_SECONDS",
   "TIMEZONE",
   "EVERYONE",
+  "BOT_BACKUP_DIR",
+  "BOT_BACKUP_RETENTION_DAYS",
 ] as const;
 
 let saved: Record<string, string | undefined> = {};
@@ -111,6 +115,21 @@ describe("whatsapp config", () => {
     assert.equal(isEveryoneAllowed(), false);
     process.env.EVERYONE = "on";
     assert.equal(isEveryoneAllowed(), true);
+  });
+
+  it("defaults the backup folder and retention, and reads overrides", () => {
+    assert.equal(getBackupDirectory(), "D:\\DBbackup");
+    assert.equal(getBackupRetentionDays(), 3);
+
+    process.env.BOT_BACKUP_DIR = "E:\\cadangan";
+    process.env.BOT_BACKUP_RETENTION_DAYS = "7";
+    assert.equal(getBackupDirectory(), "E:\\cadangan");
+    assert.equal(getBackupRetentionDays(), 7);
+
+    process.env.BOT_BACKUP_DIR = "  ";
+    process.env.BOT_BACKUP_RETENTION_DAYS = "0";
+    assert.equal(getBackupDirectory(), "D:\\DBbackup");
+    assert.equal(getBackupRetentionDays(), 3);
   });
 });
 

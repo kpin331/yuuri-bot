@@ -1,5 +1,12 @@
 changelog
 ubah:
+- Peluang menang semua permainan kasino virtual kini dapat diatur dan bawaannya menjadi 50 persen.
+tambah:
+- Backup basis data otomatis setiap 10-20 menit ke D:\DBbackup dengan nama tanggal dan jam, menyimpan tiga hari terakhir.
+- Command .chance untuk mengatur peluang menang semua permainan kasino virtual. Khusus pemilik.
+---
+changelog
+ubah:
 - Harga pembelian kuota harian menjadi Rp5.000 per kuota, pembelian bersifat per platform dan reset tengah malam.
 - Upgrade batas kuota permanen menambah 10 kuota harian dengan biaya Rp500.000 dan dapat dibeli berulang.
 - Request limiter mengabaikan owner.

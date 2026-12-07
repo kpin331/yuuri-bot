@@ -156,6 +156,7 @@ export function buildMenu(name = "teman"): string {
     "",
     "================",
     "<⚙️ Sistem>",
+    `- ${getCommandPrefix()}chance <0-100> - Atur peluang menang judi (khusus pemilik)`,
     `- ${getCommandPrefix()}picheader — Kirim atau balas foto untuk mengganti gambar menu (pemilik)`,
     "- $purge - Hapus file media di folder Media (khusus pemilik)",
     "- $sys — Tampilkan info sistem (khusus pemilik)",

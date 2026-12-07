@@ -9,6 +9,12 @@ export function tzDateKey(at: number, timeZone: string): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+// Filename-safe local timestamp (YYYY-MM-DD_HH-mm-ss) for backups.
+export function tzTimestampKey(at: number, timeZone: string): string {
+  const parts = formatParts(at, timeZone);
+  return `${parts.year}-${parts.month}-${parts.day}_${parts.hour}-${parts.minute}-${parts.second}`;
+}
+
 // Seconds remaining until the next 00:00 in the given timezone. Used to tell the
 // user when their quota comes back.
 export function secondsUntilNextMidnight(at: number, timeZone: string): number {

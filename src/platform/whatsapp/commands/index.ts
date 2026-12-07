@@ -21,6 +21,7 @@ import { tovidCommand } from "./tovid.js";
 import { qrCommand } from "./qr.js";
 import { userinfoCommand } from "./userinfo.js";
 import { casinoCommands } from "./casino.js";
+import { chanceCommand } from "./chance.js";
 import { purgeCommand } from "./purge.js";
 import { economyCommands } from "./economy.js";
 import { broadcastCommand } from "./broadcast.js";
@@ -45,6 +46,7 @@ const ALL: WaCommand[] = [
   userinfoCommand,
   quotaCommand,
   ...casinoCommands,
+  chanceCommand,
   ...economyCommands,
   broadcastCommand,
   ...rankCommands,

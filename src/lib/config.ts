@@ -220,3 +220,16 @@ export function getImpersonateTarget(): string | null {
   }
   return value;
 }
+
+// === Database backup ===
+
+// Folder for automatic SQLite backups. Defaults outside the project folder.
+export function getBackupDirectory(): string {
+  const value = process.env.BOT_BACKUP_DIR?.trim();
+  return value && value.length > 0 ? value : "D:\\DBbackup";
+}
+
+// How many days of backups to keep. Older files are removed after each backup.
+export function getBackupRetentionDays(): number {
+  return positiveInt(process.env.BOT_BACKUP_RETENTION_DAYS, 3);
+}

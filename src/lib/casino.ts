@@ -1,9 +1,9 @@
 import { changeBalance, clearBlackjack, getBlackjack, getWallet, saveBlackjack, type BlackjackState } from "./casino-storage.js";
+import { getCasinoWinChance } from "./casino-settings.js";
 
 export type CasinoGame = "slot" | "coin" | "roulette" | "blackjack";
 export const MIN_CASINO_BET = 100;
-export const CASINO_WIN_CHANCE = 0.55;
-export function rollCasinoWin(): boolean { return Math.random() < CASINO_WIN_CHANCE; }
+export function rollCasinoWin(): boolean { return Math.random() * 100 < getCasinoWinChance(); }
 const BET = /^[1-9]\d*$/;
 const FACE = (n: number): number => n === 1 ? 11 : n > 10 ? 10 : n;
 function total(hand: number[]): number {
