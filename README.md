@@ -74,7 +74,7 @@ Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diu
 | `toimg` | Mengubah stiker menjadi gambar PNG. |
 | `.tovid` | Mengubah stiker menjadi MP4, termasuk suara jika tersedia. |
 | `burik` | Mengompres foto menjadi JPEG 176 px atau video menjadi MP4 176×144 pada 10 fps. |
-| `brat` | Membuat gambar atau animasi brat dari teks. |
+| `brat` | Membuat gambar atau animasi brat: teks hitam di latar putih, rata kiri-kanan. |
 | `play` | Mencari lagu atau video di YouTube dan mengirim hasilnya sebagai audio atau video. |
 | `dl` | Mendeteksi platform dari tautan dan mengunduh medianya. |
 | `ig`, `x`, `fb`, `tt` | Mengunduh media dari Instagram, X, Facebook, dan TikTok sesuai nama command. |
