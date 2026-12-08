@@ -2,9 +2,54 @@
 
 Yuuri adalah bot WhatsApp untuk membuat stiker, mengunduh media, bermain, dan mengelola grup.
 
-## Daftar command dan fungsinya
+## Setup awal
 
-Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diubah lewat `COMMAND_PREFIX`. Command admin dan pemilik ditulis dengan awalannya. Kirim `.cara-pakai pin` untuk melihat argumen dan contoh.
+1. Pasang Node.js dan npm. Node.js 24 cocok untuk menjalankan proyek dengan modul bawaan `node:sqlite`.
+2. Buka terminal di folder proyek yang berisi `package.json`. Untuk fitur stiker dan unduhan, sediakan `ffmpeg`, `ffprobe`, `yt-dlp`, dan `gallery-dl` di PATH. Lokasi alat juga dapat diatur di [.env.example](.env.example) melalui variabel yang bersangkutan di `.env`.
+3. Pasang dependensi, lalu buka menu setup.
+
+```sh
+npm ci
+npm run setup
+```
+
+### Tautkan WhatsApp
+
+1. Masukkan nomor WhatsApp pemilik dalam format internasional, misalnya diawali `62` untuk Indonesia. Gunakan angka saja.
+2. Jika sesi sudah tersimpan, tekan Enter untuk memakainya kembali. Untuk penautan baru dengan **kode QR**, buka **Perangkat tertaut → Tautkan perangkat** di WhatsApp, lalu pindai QR dari terminal. Untuk **kode penautan**, pilih penautan dengan nomor telepon di WhatsApp dan masukkan kode yang ditampilkan terminal.
+3. Tunggu pesan bahwa login selesai. Sesi tersimpan di `auth/` secara bawaan dan digunakan kembali pada startup berikutnya. Simpan folder sesi dan file `.env` secara pribadi.
+
+## Mulai dan hentikan bot
+
+Dari folder proyek, jalankan:
+
+```sh
+npm run build
+npm start
+```
+
+Biarkan terminal terbuka. Kirim `.menu` dari akun lain ke akun WhatsApp yang ditautkan. Tekan **Ctrl+C** di terminal untuk menghentikan bot. Untuk pengembangan, gunakan `npm run dev` agar proses dimuat ulang saat kode berubah. Saat memakai `npm run dev`, bot hanya merespons nomor pemilik; admin dan member lain diabaikan.
+
+| Opsi startup | Kegunaan |
+| --- | --- |
+| `npm start -- -S` | Menyimpan media di folder `Media` pada direktori kerja. Saat aktif, command hapus pesan membiarkan media yang dikirim bot. |
+| `npm start -- -S G:` | Menyimpan media di `G:\Media` pada Windows. |
+| `npm start -- --log` | Menulis log bertimestamp ke terminal dan `bot.log`, termasuk ID pengguna/grup yang tersedia serta nama command. |
+| `npm start -- -S --log --changelog` | Menggabungkan opsi. Saat pemilik mengirim `.menu`, bot dapat mengirim `CHANGELOG.txt` ke grup WhatsApp di `ALLOWED_GROUPS`. |
+
+Log jaringan mencatat host tujuan, IP hasil DNS, status, durasi, dan ukuran transfer jika tersedia. IP antarmuka lokal merujuk ke mesin bot. WhatsApp tidak memberikan IP pengirim. Log program eksternal mencatat status keluar dan ukuran output tanpa menyimpan argumen mentah.
+
+### Backup basis data
+
+Selama bot berjalan, bot membuat cadangan SQLite ke `D:\DBbackup` setiap 10 sampai 20 menit. Nama file memakai tanggal dan jam, misalnya `bot-2026-12-07_14-30-00.db`. Cadangan memakai snapshot konsisten, jadi aman dibuat saat bot melayani pesan.
+
+Bot menyimpan cadangan tiga hari terakhir dan menghapus file yang lebih tua. Ubah folder dengan `BOT_BACKUP_DIR` dan masa simpan dengan `BOT_BACKUP_RETENTION_DAYS` di `.env`. Cadangan hanya dibuat selama proses bot hidup.
+
+## Cara pakai
+
+Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diubah lewat `COMMAND_PREFIX`. Command admin dan pemilik ditulis dengan awalannya, misalnya `!pin off` untuk admin atau `$toggle pin off` untuk pemilik. Kirim `.cara-pakai pin` untuk melihat argumen dan contoh; WhatsApp juga menerima `.cara_pakai`.
+
+## Daftar command dan fungsinya
 
 ### Menu, pengguna, dan grup
 
@@ -92,49 +137,6 @@ Command berikut khusus pemilik.
 | `$SHELL` | Mengelola jeda bot (`-E pause`, `-E resume`), sisa kuota (`-E SetQuota`), dan pengiriman foto dari `secrets` setelah verifikasi PIN di chat pribadi (`-E secret`). |
 | `POWERSHELL:` | Menjalankan perintah di sesi PowerShell baru pada host Windows. |
 | `#git` | Meninjau perubahan repositori, lalu meminta pesan commit sebelum commit dan push ke `origin`. |
-
-## Setup awal
-
-1. Pasang Node.js dan npm. Node.js 24 cocok untuk menjalankan proyek dengan modul bawaan `node:sqlite`.
-2. Buka terminal di folder proyek yang berisi `package.json`. Untuk fitur stiker dan unduhan, sediakan `ffmpeg`, `ffprobe`, `yt-dlp`, dan `gallery-dl` di PATH. Lokasi alat juga dapat diatur di [.env.example](.env.example) melalui variabel yang bersangkutan di `.env`.
-3. Pasang dependensi, lalu buka menu setup.
-
-```sh
-npm ci
-npm run setup
-```
-
-### Tautkan WhatsApp
-
-1. Masukkan nomor WhatsApp pemilik dalam format internasional, misalnya diawali `62` untuk Indonesia. Gunakan angka saja.
-2. Jika sesi sudah tersimpan, tekan Enter untuk memakainya kembali. Untuk penautan baru dengan **kode QR**, buka **Perangkat tertaut → Tautkan perangkat** di WhatsApp, lalu pindai QR dari terminal. Untuk **kode penautan**, pilih penautan dengan nomor telepon di WhatsApp dan masukkan kode yang ditampilkan terminal.
-3. Tunggu pesan bahwa login selesai. Sesi tersimpan di `auth/` secara bawaan dan digunakan kembali pada startup berikutnya. Simpan folder sesi dan file `.env` secara pribadi.
-
-## Mulai dan hentikan bot
-
-Dari folder proyek, jalankan:
-
-```sh
-npm run build
-npm start
-```
-
-Biarkan terminal terbuka. Kirim `.menu` dari akun lain ke akun WhatsApp yang ditautkan. Tekan **Ctrl+C** di terminal untuk menghentikan bot. Untuk pengembangan, gunakan `npm run dev` agar proses dimuat ulang saat kode berubah. Saat memakai `npm run dev`, bot hanya merespons nomor pemilik; admin dan member lain diabaikan.
-
-| Opsi startup | Kegunaan |
-| --- | --- |
-| `npm start -- -S` | Menyimpan media di folder `Media` pada direktori kerja. Saat aktif, command hapus pesan membiarkan media yang dikirim bot. |
-| `npm start -- -S G:` | Menyimpan media di `G:\Media` pada Windows. |
-| `npm start -- --log` | Menulis log bertimestamp ke terminal dan `bot.log`, termasuk ID pengguna/grup yang tersedia serta nama command. |
-| `npm start -- -S --log --changelog` | Menggabungkan opsi. Saat pemilik mengirim `.menu`, bot dapat mengirim `CHANGELOG.txt` ke grup WhatsApp di `ALLOWED_GROUPS`. |
-
-Log jaringan mencatat host tujuan, IP hasil DNS, status, durasi, dan ukuran transfer jika tersedia. IP antarmuka lokal merujuk ke mesin bot. WhatsApp tidak memberikan IP pengirim. Log program eksternal mencatat status keluar dan ukuran output tanpa menyimpan argumen mentah.
-
-### Backup basis data
-
-Selama bot berjalan, bot membuat cadangan SQLite ke `D:\DBbackup` setiap 10 sampai 20 menit. Nama file memakai tanggal dan jam, misalnya `bot-2026-12-07_14-30-00.db`. Cadangan memakai snapshot konsisten, jadi aman dibuat saat bot melayani pesan.
-
-Bot menyimpan cadangan tiga hari terakhir dan menghapus file yang lebih tua. Ubah folder dengan `BOT_BACKUP_DIR` dan masa simpan dengan `BOT_BACKUP_RETENTION_DAYS` di `.env`. Cadangan hanya dibuat selama proses bot hidup.
 
 ## Kompatibilitas
 
