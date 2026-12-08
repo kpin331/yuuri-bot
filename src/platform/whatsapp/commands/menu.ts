@@ -6,7 +6,7 @@ import { getAllowedGroups, getCommandPrefix } from "../../../lib/config.js";
 import { getDb, isCommandEnabled } from "../../../lib/db.js";
 import { runtimeOptions } from "../../../lib/runtime.js";
 import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
-import type { CommandContext, WaCommand } from "../types.js";
+import type { CommandContext, Role, WaCommand } from "../types.js";
 import { greetingForTime } from "../../../lib/start-message.js";
 
 const TITLE = "Yuuri Bot V1.2.0✨";
@@ -15,7 +15,6 @@ const SUBTITLE = "Daftar perintah yang tersedia";
 interface Item {
   name: string;
   label: string;
-  ownerOnly?: boolean;
 }
 
 interface Section {
@@ -60,17 +59,12 @@ function sections(): Section[] {
         { name: "smeme", label: `${p}smeme — Ubah gambar atau stiker menjadi meme (atas | bawah)` },
         { name: "toimg", label: `${p}toimg — Balas stiker untuk mengubahnya menjadi PNG` },
         { name: "tovid", label: `${p}tovid — Balas stiker untuk mengubahnya menjadi video MP4` },
-        { name: "stickeradd", ownerOnly: true, label: `$stickeradd <nama> | <deskripsi> - Daftarkan stiker ke katalog AI (pemilik)` },
-        { name: "stickerremove", ownerOnly: true, label: `$stickerremove <nama> - Hapus stiker dari katalog AI (pemilik)` },
       ],
     },
     {
       title: "🤖 AI & Persona",
       items: [
         { name: "ai", label: `!ai on|off - Aktifkan atau nonaktifkan balasan AI (admin)` },
-        { name: "aireset", ownerOnly: true, label: `$aireset global|private - Hapus riwayat percakapan AI (pemilik)` },
-        { name: "add-personality", ownerOnly: true, label: `$add-personality <nama> | <instruksi> - Simpan persona dari teks atau file .md (pemilik)` },
-        { name: "switch-personality", ownerOnly: true, label: `$switch-personality <nama> - Aktifkan persona dan reset riwayat AI (pemilik)` },
       ],
     },
     {
@@ -112,7 +106,6 @@ function sections(): Section[] {
         { name: "tf", label: `${p}tf <target> <jumlah> - Transfer saldo wallet` },
         { name: "pinjam", label: `${p}pinjam <jumlah> - Pinjaman virtual, bunga 10%` },
         { name: "lunas", label: `${p}lunas - Lunasi semua pinjaman aktif` },
-        { name: "addmoney", ownerOnly: true, label: `$addmoney <target> <jumlah> - Tambah saldo wallet (pemilik)` },
       ],
     },
     {
@@ -143,74 +136,94 @@ function sections(): Section[] {
   ];
 }
 
-export function buildMenu(name = "teman"): string {
+function ownerItems(p: string): Item[] {
+  return [
+    { name: "stickeradd", label: `$stickeradd <nama> | <deskripsi> - Daftarkan stiker ke katalog AI (pemilik)` },
+    { name: "stickerremove", label: `$stickerremove <nama> - Hapus stiker dari katalog AI (pemilik)` },
+    { name: "aireset", label: `$aireset global|private - Hapus riwayat percakapan AI (pemilik)` },
+    { name: "add-personality", label: `$add-personality <nama> | <instruksi> - Simpan persona dari teks atau file .md (pemilik)` },
+    { name: "switch-personality", label: `$switch-personality <nama> - Aktifkan persona dan reset riwayat AI (pemilik)` },
+    { name: "addmoney", label: `$addmoney <target> <jumlah> - Tambah saldo wallet (pemilik)` },
+    { name: "picheader", label: `${p}picheader — Kirim atau balas foto untuk mengganti gambar menu (pemilik)` },
+    { name: "ts-test", label: "$ts-test - Jalankan semua tes, kirim output dan durasinya (khusus pemilik)" },
+    { name: "sys", label: "$sys — Tampilkan info sistem (khusus pemilik)" },
+    { name: "purge", label: "$purge - Hapus file media di folder Media (khusus pemilik)" },
+    { name: "chance", label: `${p}chance <0-100> - Atur peluang menang judi (khusus pemilik)` },
+    { name: "broadcast", label: "$bc <pesan> - Siarkan ke grup ALLOWED_GROUPS (khusus pemilik, chat pribadi)" },
+    { name: "shell", label: "$SHELL -E pause|resume|SetQuota <angka>|secret - Kontrol bot, kuota, dan foto secret (khusus pemilik)" },
+    { name: "powershell", label: "POWERSHELL: {perintah} - Jalankan di sesi baru (khusus pemilik)" },
+    { name: "git", label: "#git - Tinjau perubahan, lalu commit dan push (khusus pemilik)" },
+    { name: "toggle", label: "$toggle <perintah> on|off — Ubah status command (khusus pemilik)" },
+  ];
+}
+
+export function buildMenu(name = "teman", role: Role = "member", showOwner = false): string {
   const lines = [`*${TITLE}*`, `Selamat ${greetingForTime()}, ${name}!`, `_${SUBTITLE}_`];
+  const p = getCommandPrefix();
   for (const [index, section] of sections().entries()) {
     lines.push("", ...(index > 0 ? ["================"] : []), `<${section.title}>`);
     for (const item of section.items) {
-      // Informational only. Real enforcement happens in the router.
       lines.push(`- ${isCommandEnabled(item.name) ? item.label : `${item.label} (NONAKTIF)`}`);
     }
   }
+
+  // Section owner-only, hanya muncul untuk pemilik dan saat mengetik ".menu owner".
+  if (role === "owner" && showOwner) {
+    lines.push("", "================", "<📦 Lainnya>");
+    for (const item of ownerItems(p)) {
+      lines.push(`- ${isCommandEnabled(item.name) ? item.label : `${item.label} (NONAKTIF)`}`);
+    }
+  }
+
   lines.push(
     "",
     "================",
     "<⚙️ Sistem>",
-    `- ${getCommandPrefix()}chance <0-100> - Atur peluang menang judi (khusus pemilik)`,
-    `- ${getCommandPrefix()}picheader — Kirim atau balas foto untuk mengganti gambar menu (pemilik)`,
-    "- $purge - Hapus file media di folder Media (khusus pemilik)",
-    "- $sys — Tampilkan info sistem (khusus pemilik)",
-    "- $ts-test - Jalankan semua tes, kirim output dan durasinya (khusus pemilik)",
-    "- $SHELL -E pause|resume|SetQuota <angka>|secret - Kontrol bot, kuota, dan foto secret (khusus pemilik)",
-    "- $bc <pesan> - Siarkan ke grup ALLOWED_GROUPS (khusus pemilik, chat pribadi)",
-    "- POWERSHELL: {perintah} - Jalankan di sesi baru (khusus pemilik)",
-    "- #git - Tinjau perubahan, lalu commit dan push (khusus pemilik)",
-    "- !<perintah> on|off — Aktifkan atau nonaktifkan perintah (admin)",
-    "- $toggle <perintah> on|off — Ubah status command (khusus pemilik)",
+    `- ${p}!<perintah> on|off — Aktifkan atau nonaktifkan perintah (admin)`,
   );
   return lines.join("\n");
 }
 
-async function showMenu({ message, role }: CommandContext): Promise<void> {
-    const reply = replyTo(message);
-    const caption = buildMenu(message.name || "teman");
+async function showMenu({ message, args, role }: CommandContext): Promise<void> {
+  const reply = replyTo(message);
+  const caption = buildMenu(message.name || "teman", role, args.toLowerCase().includes("owner"));
 
-    if (role === "owner" && runtimeOptions().changelog) {
-      try {
-        const changelog = (await readFile(resolve(process.cwd(), "CHANGELOG.txt"), "utf8")).trim();
-        const targets = getAllowedGroups().filter((jid) => !jid.startsWith("-"));
-        for (const jid of targets) {
-          try {
-            await message.sock.sendMessage(jid, { text: changelog });
-          } catch {
-            // Continue sending to the remaining allowlisted groups.
-          }
-        }
-      } catch (error) {
-        console.error("Gagal membaca CHANGELOG.txt:", error);
-      }
-    }
-
-    const photo = getDb()?.prepare("SELECT value FROM bot_settings WHERE name='wa_menu_header'").get()?.value;
-    if (photo instanceof Uint8Array) {
-      await sendImage(reply, Buffer.from(photo), caption);
-      return;
-    }
+  if (role === "owner" && runtimeOptions().changelog) {
     try {
-      const self = message.sock.user?.id;
-      const url = self ? await message.sock.profilePictureUrl(self, "image") : undefined;
-      if (url) {
-        const response = await fetch(url);
-        if (response.ok) {
-          await sendImage(reply, Buffer.from(await response.arrayBuffer()), caption);
-          return;
+      const changelog = (await readFile(resolve(process.cwd(), "CHANGELOG.txt"), "utf8")).trim();
+      const targets = getAllowedGroups().filter((jid) => !jid.startsWith("-"));
+      for (const jid of targets) {
+        try {
+          await message.sock.sendMessage(jid, { text: changelog });
+        } catch {
+          // Continue sending to the remaining allowlisted groups.
         }
       }
     } catch (error) {
-      console.error("Gagal mengambil foto profil untuk menu WhatsApp:", error);
+      console.error("Gagal membaca CHANGELOG.txt:", error);
     }
+  }
 
-    await sendText(reply, caption);
+  const photo = getDb()?.prepare("SELECT value FROM bot_settings WHERE name='wa_menu_header'").get()?.value;
+  if (photo instanceof Uint8Array) {
+    await sendImage(reply, Buffer.from(photo), caption);
+    return;
+  }
+  try {
+    const self = message.sock.user?.id;
+    const url = self ? await message.sock.profilePictureUrl(self, "image") : undefined;
+    if (url) {
+      const response = await fetch(url);
+      if (response.ok) {
+        await sendImage(reply, Buffer.from(await response.arrayBuffer()), caption);
+        return;
+      }
+    }
+  } catch (error) {
+    console.error("Gagal mengambil foto profil untuk menu WhatsApp:", error);
+  }
+
+  await sendText(reply, caption);
 }
 
 export const picHeaderCommand: WaCommand = {

@@ -64,7 +64,9 @@ describe("whatsapp menu", () => {
       await menuCommand.run({ message, args: "", role: "member" });
       assert.equal(sent.length, 1);
       assert.deepEqual(sent[0]?.content.image, photo);
-      assert.match(sent[0]?.content.caption ?? "", /picheader/);
+      assert.match(sent[0]?.content.caption ?? "", /Daftar perintah/);
+      // Owner-only commands must not leak into a regular member's menu.
+      assert.doesNotMatch(sent[0]?.content.caption ?? "", /\$picheader/);
     } finally {
       closeDatabase();
     }
@@ -92,8 +94,6 @@ describe("whatsapp menu", () => {
     assert.equal(menuLines[0], "*Yuuri Bot V1.2.0✨*");
     assert.match(menuLines[1] ?? "", /^Selamat (pagi|siang|sore|malam), Tester!$/);
     assert.equal(menuLines[2], "_Daftar perintah yang tersedia_");
-    assert.ok(menu.includes("POWERSHELL:"));
-    assert.ok(menu.includes("$purge"));
     assert.ok(menu.includes(".tukar [jumlah Point 1-50]"));
     assert.ok(menu.includes(".bank [deposit|tarik jumlah]"));
     assert.ok(menu.includes(".quota — Lihat kuota dan paket isi ulang minimum, basic, max"));
@@ -106,29 +106,28 @@ describe("whatsapp menu", () => {
     assert.match(financeMenu, /\.tf <target> <jumlah> .*Transfer saldo wallet/);
     assert.match(financeMenu, /\.pinjam <jumlah> .*Pinjaman virtual, bunga 10%/);
     assert.ok(financeMenu.includes(".lunas - Lunasi semua pinjaman aktif"));
-    assert.match(financeMenu, /\$addmoney <target> <jumlah>/);
     assert.doesNotMatch(menu.slice(0, financeStart), /\.tf |\.pinjam |\.lunas/);
-
-    const stickerStart = menu.indexOf("<🏷️ Stiker>");
-    const stickerEnd = menu.indexOf("<🤖 AI & Persona>", stickerStart);
-    const stickerMenu = menu.slice(stickerStart, stickerEnd);
-    assert.match(stickerMenu, /\$stickeradd <nama> \| <deskripsi>/);
-    assert.match(stickerMenu, /\$stickerremove <nama>/);
 
     const aiStart = menu.indexOf("<🤖 AI & Persona>");
     const aiEnd = menu.indexOf("<🎬 Multimedia>", aiStart);
     const aiMenu = menu.slice(aiStart, aiEnd);
     assert.match(aiMenu, /!ai on\|off/);
-    assert.match(aiMenu, /\$aireset global\|private/);
-    assert.match(aiMenu, /\$add-personality <nama>/);
-    assert.match(aiMenu, /\$switch-personality <nama>/);
-    assert.ok(menu.includes("$SHELL -E pause|resume|SetQuota <angka>|secret"));
-    assert.ok(menu.includes("$addmoney <target> <jumlah>"));
-    assert.ok(menu.includes("$bc <pesan>"));
-    assert.ok(menu.includes("#git"));
+    // Owner-only commands must not appear for a regular member.
+    assert.doesNotMatch(aiMenu, /\$aireset/);
+    assert.doesNotMatch(aiMenu, /\$add-personality/);
+    assert.doesNotMatch(aiMenu, /\$switch-personality/);
+    assert.doesNotMatch(menu, /\$SHELL/);
+    assert.doesNotMatch(menu, /\$addmoney/);
+    assert.doesNotMatch(menu, /\$bc /);
+    assert.doesNotMatch(menu, /#git/);
+    assert.doesNotMatch(menu, /POWERSHELL:/);
+    assert.doesNotMatch(menu, /\$purge/);
+    assert.doesNotMatch(menu, /\$stickeradd/);
+    assert.doesNotMatch(menu, /\$stickerremove/);
+    assert.doesNotMatch(menu, /\$aireset/);
     const systemStart = menu.indexOf("<⚙️ Sistem>");
     assert.ok(systemStart >= 0);
-    assert.match(menu.slice(systemStart), /\.chance <0-100> - Atur peluang menang judi/);
+    assert.match(menu.slice(systemStart), /!<perintah> on\|off/);
     assert.doesNotMatch(menu.slice(0, systemStart), /\.chance /);
     for (const title of [
       "📋 Umum", "🎮 Game", "🏷️ Stiker", "🤖 AI & Persona", "🛠️ Alat", "🎬 Multimedia",
@@ -141,7 +140,7 @@ describe("whatsapp menu", () => {
   });
 
   it("lists every registered command somewhere in the menu", () => {
-    const menu = buildMenu();
+    const menu = buildMenu("teman", "owner", true);
     assert.match(menu.split("\n")[1] ?? "", /^Selamat (pagi|siang|sore|malam), teman!$/);
     const tokens = new Set(
       menu
