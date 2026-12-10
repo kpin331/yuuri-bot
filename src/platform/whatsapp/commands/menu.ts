@@ -6,7 +6,8 @@ import { getAllowedGroups, getCommandPrefix } from "../../../lib/config.js";
 import { getDb, isCommandEnabled } from "../../../lib/db.js";
 import { runtimeOptions } from "../../../lib/runtime.js";
 import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
-import type { CommandContext, Role, WaCommand } from "../types.js";
+import type { Role } from "../../../core/access.js";
+import type { CommandContext, WaCommand } from "../types.js";
 import { greetingForTime } from "../../../lib/start-message.js";
 
 const TITLE = "Yuuri Bot V1.2.0✨";
