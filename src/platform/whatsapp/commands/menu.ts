@@ -161,17 +161,20 @@ function ownerItems(p: string): Item[] {
 export function buildMenu(name = "teman", role: Role = "member", showOwner = false): string {
   const lines = [`*${TITLE}*`, `Selamat ${greetingForTime()}, ${name}!`, `_${SUBTITLE}_`];
   const p = getCommandPrefix();
+
+  // Khusus pemilik yang mengetik ".menu owner": tampilkan HANYA section Owner.
+  if (role === "owner" && showOwner) {
+    lines.push("", "================", "<👑 Owner>");
+    for (const item of ownerItems(p)) {
+      lines.push(`- ${isCommandEnabled(item.name) ? item.label : `${item.label} (NONAKTIF)`}`);
+    }
+    return lines.join("\n");
+  }
+
+  // Selain itu: tampilkan semua section normal, section Owner disembunyikan.
   for (const [index, section] of sections().entries()) {
     lines.push("", ...(index > 0 ? ["================"] : []), `<${section.title}>`);
     for (const item of section.items) {
-      lines.push(`- ${isCommandEnabled(item.name) ? item.label : `${item.label} (NONAKTIF)`}`);
-    }
-  }
-
-  // Section owner-only, hanya muncul untuk pemilik dan saat mengetik ".menu owner".
-  if (role === "owner" && showOwner) {
-    lines.push("", "================", "<📦 Lainnya>");
-    for (const item of ownerItems(p)) {
       lines.push(`- ${isCommandEnabled(item.name) ? item.label : `${item.label} (NONAKTIF)`}`);
     }
   }

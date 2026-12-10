@@ -140,18 +140,43 @@ describe("whatsapp menu", () => {
   });
 
   it("lists every registered command somewhere in the menu", () => {
-    const menu = buildMenu("teman", "owner", true);
-    assert.match(menu.split("\n")[1] ?? "", /^Selamat (pagi|siang|sore|malam), teman!$/);
-    const tokens = new Set(
-      menu
-        .split("\n")
-        .filter((line) => line.startsWith("- "))
-        .map((line) => /^- [^\w#]*([\w#-]+)/.exec(line)?.[1]?.toLowerCase())
-        .filter((token): token is string => Boolean(token)),
-    );
+    const normalMenu = buildMenu("teman", "member");
+    const ownerMenu = buildMenu("teman", "owner", true);
+
+    const tokensFrom = (menu: string): Set<string> =>
+      new Set(
+        menu
+          .split("\n")
+          .filter((line) => line.startsWith("- "))
+          .map((line) => /^- [^\w#]*([\w#-]+)/.exec(line)?.[1]?.toLowerCase())
+          .filter((token): token is string => Boolean(token)),
+      );
+
+    const normalTokens = tokensFrom(normalMenu);
+    const ownerTokens = tokensFrom(ownerMenu);
+
+    // Every command appears in at least one of the two menu variants.
     for (const command of allCommands()) {
-      assert.ok(tokens.has(command.name.toLowerCase()), `${command.name} is missing from the menu`);
+      assert.ok(
+        normalTokens.has(command.name.toLowerCase()) || ownerTokens.has(command.name.toLowerCase()),
+        `${command.name} is missing from both menu variants`,
+      );
     }
+
+    // Owner-only commands must not leak into the regular member menu.
+    for (const command of allCommands()) {
+      if (command.ownerOnly) {
+        assert.ok(!normalTokens.has(command.name.toLowerCase()), `${command.name} must not appear in member menu`);
+        assert.ok(ownerTokens.has(command.name.toLowerCase()), `${command.name} must appear in owner menu`);
+      }
+    }
+
+    // Owner menu must show the Owner section header and start each command with "- ".
+    assert.ok(ownerMenu.includes("<👑 Owner>"));
+    assert.ok(
+      ownerMenu.split("\n").some((line) => line.startsWith("- $stickeradd")),
+      "owner menu commands must start with '- '",
+    );
   });
 
   it("falls back to a text menu when no profile picture is available", async () => {
