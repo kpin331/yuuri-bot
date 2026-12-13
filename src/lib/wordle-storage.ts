@@ -1,6 +1,8 @@
 import { addXp } from "./xp-storage.js";
 import { getDb } from "./db.js";
-import { jakartaDayKey } from "./wordle.js";
+import { getTimezone } from "./config.js";
+import { tzDateKey } from "../core/time.js";
+import { WORDLE_MAX_GUESSES } from "./wordle.js";
 
 export interface WordleSession {
   solution: string;
@@ -93,7 +95,7 @@ export function recordWordleGuess(
     const session = readSession(row);
     session.guesses.push(guess);
     const won = guess === session.solution;
-    const finished = won || session.guesses.length >= 6;
+    const finished = won || session.guesses.length >= WORDLE_MAX_GUESSES;
 
     if (finished) {
       db.prepare(
@@ -131,7 +133,7 @@ export async function awardWordleWin(input: {
   at?: number;
 }): Promise<boolean> {
   const db = database();
-  const day = jakartaDayKey(input.at);
+  const day = tzDateKey(input.at ?? Date.now(), getTimezone());
   db.prepare(
     "DELETE FROM wordle_xp_claims WHERE platform = ? AND user_id = ? AND day <> ?",
   ).run(input.platform, input.userId, day);

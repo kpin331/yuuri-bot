@@ -1,6 +1,6 @@
 import { getCommandPrefix } from "../../../lib/config.js";
 import { isCommandEnabled, isDatabaseReady } from "../../../lib/db.js";
-import { formatWordleBoard, isValidWordleGuess, normalizeWordleGuess, pickWordleWord, WORDLE_MAX_GUESSES } from "../../../lib/wordle.js";
+import { formatWordleBoard, normalizeWordleGuess, pickWordleWord, WORDLE_MAX_GUESSES } from "../../../lib/wordle.js";
 import { awardWordleWin, getWordleSession, recordWordleGuess, startWordleSession } from "../../../lib/wordle-storage.js";
 import { replyTo, sendText } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
@@ -47,7 +47,7 @@ export const wordleCommand: WaCommand = {
     }
 
     startWordleSession("whatsapp", chatId, userId, pickWordleWord());
-    await sendText(reply, "Wordle dimulai. Tebak kata bahasa Indonesia lima huruf dalam enam kesempatan. Kirim satu kata sebagai pesan biasa.");
+    await sendText(reply, `Wordle (Alpha) dimulai. Masih mungkin ada bug. Tebak kata lima huruf dalam ${WORDLE_MAX_GUESSES} kesempatan. Kirim satu kata sebagai pesan biasa.`);
   },
 };
 
@@ -60,10 +60,6 @@ export async function maybeHandleWordleReply(message: IncomingMessage): Promise<
   const active = getWordleSession("whatsapp", chatId, userId);
   if (!active) return false;
   const reply = replyTo(message);
-  if (!isValidWordleGuess(guess)) {
-    await sendText(reply, "Kata itu belum ada di kamus Wordle. Coba kata Indonesia lima huruf lainnya.");
-    return true;
-  }
 
   const result = recordWordleGuess("whatsapp", chatId, userId, guess);
   if (!result) return false;

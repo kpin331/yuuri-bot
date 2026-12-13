@@ -7,6 +7,8 @@ import { burikCommand } from "./burik.js";
 import { commandHelpCommand } from "./help.js";
 import { downloadCommands } from "./download.js";
 import { menuCommand, picHeaderCommand } from "./menu.js";
+import { ownerCommand } from "./owner.js";
+import { aiAskCommand } from "./ai-ask.js";
 import { pinCommand } from "./pinterest.js";
 import { pixivCommand } from "./pixiv.js";
 import { rankCommands } from "./rank.js";
@@ -38,6 +40,8 @@ import { base64Command, hashCommand, timeCommand, uuidCommand } from "./text-too
 // so the shared enable/disable state applies to both platforms.
 const ALL: WaCommand[] = [
   menuCommand,
+  ownerCommand,
+  aiAskCommand,
   picHeaderCommand,
   commandHelpCommand,
   pingCommand,

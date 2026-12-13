@@ -49,6 +49,8 @@ Bot menyimpan cadangan tiga hari terakhir dan menghapus file yang lebih tua. Uba
 
 Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diubah lewat `COMMAND_PREFIX`. Command admin dan pemilik ditulis dengan awalannya, misalnya `!pin off` untuk admin atau `$toggle pin off` untuk pemilik. Kirim `.cara-pakai pin` untuk melihat argumen dan contoh; WhatsApp juga menerima `.cara_pakai`.
 
+Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris itu memakai nomor DANA/GoPay dari `OWNER_NUMBER` dan `OWNER_NUMBERS`; isi `BOT_DONATION` untuk mengganti teksnya. Menu juga menampilkan tautan repositori bot.
+
 ## Daftar command dan fungsinya
 
 ### Menu, pengguna, dan grup
@@ -56,6 +58,7 @@ Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diu
 | Command | Fungsi |
 | --- | --- |
 | `menu`, alias `help` | Menampilkan menu. Pesan `help` juga bisa dikirim tanpa awalan. |
+| `owner` | Mengirim kontak WhatsApp pemilik bot dari `OWNER_NUMBER` dan `OWNER_NUMBERS`. |
 | `jarvis` | Kirim kata ini tanpa awalan untuk mendapat sapaan dan menu. |
 | `.cara-pakai` | Menampilkan petunjuk command tertentu. WhatsApp juga menerima `.cara_pakai`. |
 | `userinfo` | Menampilkan informasi dan statistik pengguna. |
@@ -94,12 +97,13 @@ Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diu
 | `uuid` | Membuat UUID. |
 | `hash` | Menghasilkan hash SHA-256 dari teks. |
 | `base64` | Mengodekan atau mendekode teks Base64. |
+| `aiask`, alias `ask` | Mengirim pertanyaan langsung ke AI. Memakai 1 kuota per jawaban dan ikut nonaktif saat `!ai off`. |
 
 ### Permainan dan saldo virtual
 
 | Command | Fungsi |
 | --- | --- |
-| `wordle` | Memulai permainan tebak kata lima huruf. |
+| `wordle` | Memulai permainan tebak kata lima huruf (Alpha, masih mungkin ada bug). |
 | `rpg` | Membuat karakter, bertualang, bertarung, dan membeli perlengkapan. |
 | `slot`, `roulette`, `blackjack` | Menjalankan permainan sesuai namanya dengan saldo virtual bot. |
 | `coinflip`, alias `coin` | Menjalankan permainan tebak sisi koin dengan saldo virtual. |

@@ -1,5 +1,16 @@
 changelog
 ubah:
+- Menu WhatsApp menampilkan baris donasi DANA/GoPay dari OWNER_NUMBER atau BOT_DONATION, serta tautan repositori bot.
+- .wordle diberi label (Alpha) di menu dan pesan mulai.
+tambah:
+- Command .owner untuk mengirim kontak WhatsApp pemilik dari OWNER_NUMBER dan OWNER_NUMBERS.
+- Command .aiask (alias .ask) untuk bertanya langsung ke AI, memakai 1 kuota per jawaban.
+fix:
+- Kamus Wordle tidak lagi menolak kata lima huruf yang umum seperti rumah dan minum.
+- Batas kesempatan dan klaim XP harian Wordle mengikuti WORDLE_MAX_GUESSES dan TIMEZONE.
+---
+changelog
+ubah:
 - Batas permintaan menjadi 3 permintaan per 30 detik.
 - Batas maksimum setor dan tarik bank dihapus, minimum Rp1.000 tetap berlaku.
 - Deteksi durasi media .play kini menolak pilihan yang terlalu panjang dengan pesan "Durasi terlalu panjang!".

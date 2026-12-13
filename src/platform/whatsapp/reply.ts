@@ -116,6 +116,15 @@ export function sendText(target: ReplyTarget, text: string): Promise<void> {
   return send(target, { text });
 }
 
+export interface ContactCard {
+  displayName?: string;
+  vcard: string;
+}
+
+export function sendContacts(target: ReplyTarget, displayName: string, contacts: ContactCard[]): Promise<void> {
+  return send(target, { contacts: { displayName, contacts } });
+}
+
 export function sendImage(
   target: ReplyTarget,
   image: Buffer,

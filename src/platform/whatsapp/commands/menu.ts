@@ -2,7 +2,7 @@ import { normalizeMessageContent } from "@whiskeysockets/baileys";
 import { downloadMedia } from "../message.js";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { getAllowedGroups, getCommandPrefix } from "../../../lib/config.js";
+import { getAllowedGroups, getCommandPrefix, getDonationInfo } from "../../../lib/config.js";
 import { getDb, isCommandEnabled } from "../../../lib/db.js";
 import { runtimeOptions } from "../../../lib/runtime.js";
 import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
@@ -12,6 +12,7 @@ import { greetingForTime } from "../../../lib/start-message.js";
 
 const TITLE = "Yuuri Bot V1.2.0✨";
 const SUBTITLE = "Daftar perintah yang tersedia";
+const REPOSITORY_URL = "https://github.com/kpin331/yuuri-bot";
 
 interface Item {
   name: string;
@@ -30,6 +31,7 @@ function sections(): Section[] {
       title: "📋 Umum",
       items: [
         { name: "menu", label: `${p}menu — Tampilkan menu ini` },
+        { name: "owner", label: `${p}owner - Kirim kontak pemilik bot` },
         { name: "userinfo", label: `${p}userinfo — Tampilkan statistik dan kuota` },
         { name: "d", label: `${p}d — Hapus pesan yang dibalas` },
         { name: "ping", label: "!ping — Cek respons bot (admin grup)" },
@@ -48,7 +50,7 @@ function sections(): Section[] {
         { name: "tebakkata", label: `${p}tebakkata (COMING SOON)` },
         { name: "rpg", label: `${p}rpg - Petualangan taktis (beta)` },
         { name: "monopoly", label: `${p}monopoly (COMING SOON)` },
-        { name: "wordle", label: `${p}wordle - Tebak kata 5 huruf` },
+        { name: "wordle", label: `${p}wordle (Alpha) - Tebak kata 5 huruf` },
         { name: "ulartangga", label: `${p}ulartangga (COMING SOON)` },
       ],
     },
@@ -65,6 +67,7 @@ function sections(): Section[] {
     {
       title: "🤖 AI & Persona",
       items: [
+        { name: "aiask", label: `${p}aiask <pertanyaan> - Tanya AI langsung` },
         { name: "ai", label: `!ai on|off - Aktifkan atau nonaktifkan balasan AI (admin)` },
       ],
     },
@@ -159,7 +162,14 @@ function ownerItems(p: string): Item[] {
 }
 
 export function buildMenu(name = "teman", role: Role = "member", showOwner = false): string {
-  const lines = [`*${TITLE}*`, `Selamat ${greetingForTime()}, ${name}!`, `_${SUBTITLE}_`];
+  const lines = [`*${TITLE}*`];
+  const donation = getDonationInfo();
+  if (donation) lines.push(donation);
+  lines.push(
+    `YuuriBot adalah bot open-source. Bisa dikunjungi di ${REPOSITORY_URL}`,
+    `Selamat ${greetingForTime()}, ${name}!`,
+    `_${SUBTITLE}_`,
+  );
   const p = getCommandPrefix();
 
   // Khusus pemilik yang mengetik ".menu owner": tampilkan HANYA section Owner.

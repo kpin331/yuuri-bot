@@ -87,6 +87,22 @@ export function getOwnerNumbers(): string[] {
   return [...new Set([...(single ? [single] : []), ...list])];
 }
 
+// DANA/GoPay numbers are usually written in local form (08...), while the bot
+// stores them in international form (628...).
+function toLocalNumber(number: string): string {
+  return number.startsWith("62") ? `0${number.slice(2)}` : number;
+}
+
+// Donation line in the menu. BOT_DONATION replaces the default text, which
+// points at the owner's own DANA/GoPay number from OWNER_NUMBER(S).
+export function getDonationInfo(): string | null {
+  const custom = process.env.BOT_DONATION?.trim();
+  if (custom) return custom;
+  const numbers = getOwnerNumbers();
+  if (numbers.length === 0) return null;
+  return `Donasi: DANA/GoPay ${numbers.map(toLocalNumber).join(" / ")}`;
+}
+
 // Optional extra admins for private chats (comma separated digits).
 export function getAdminNumbers(): string[] {
   return parseNumberList(process.env.ADMIN_NUMBERS);

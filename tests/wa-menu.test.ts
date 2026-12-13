@@ -32,12 +32,21 @@ function makeMessage(sock: object): IncomingMessage {
 const originalFetch = globalThis.fetch;
 const originalRuntime = runtimeOptions();
 const originalAllowedGroups = process.env.ALLOWED_GROUPS;
+const originalOwnerNumber = process.env.OWNER_NUMBER;
+const originalOwnerNumbers = process.env.OWNER_NUMBERS;
+const originalDonation = process.env.BOT_DONATION;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
   configureRuntime(originalRuntime);
   if (originalAllowedGroups === undefined) delete process.env.ALLOWED_GROUPS;
   else process.env.ALLOWED_GROUPS = originalAllowedGroups;
+  if (originalOwnerNumber === undefined) delete process.env.OWNER_NUMBER;
+  else process.env.OWNER_NUMBER = originalOwnerNumber;
+  if (originalOwnerNumbers === undefined) delete process.env.OWNER_NUMBERS;
+  else process.env.OWNER_NUMBERS = originalOwnerNumbers;
+  if (originalDonation === undefined) delete process.env.BOT_DONATION;
+  else process.env.BOT_DONATION = originalDonation;
 });
 
 describe("whatsapp menu", () => {
@@ -72,6 +81,9 @@ describe("whatsapp menu", () => {
     }
   });
   it("sends the bot's profile picture with the menu as its caption", async () => {
+    delete process.env.OWNER_NUMBER;
+    delete process.env.OWNER_NUMBERS;
+    delete process.env.BOT_DONATION;
     const sent: Sent[] = [];
     const sock = {
       user: { id: "6285297384286:15@s.whatsapp.net" },
@@ -92,12 +104,13 @@ describe("whatsapp menu", () => {
     const menu = sent[0]?.content.caption ?? "";
     const menuLines = menu.split("\n");
     assert.equal(menuLines[0], "*Yuuri Bot V1.2.0✨*");
-    assert.match(menuLines[1] ?? "", /^Selamat (pagi|siang|sore|malam), Tester!$/);
-    assert.equal(menuLines[2], "_Daftar perintah yang tersedia_");
+    assert.equal(menuLines[1], "YuuriBot adalah bot open-source. Bisa dikunjungi di https://github.com/kpin331/yuuri-bot");
+    assert.match(menuLines[2] ?? "", /^Selamat (pagi|siang|sore|malam), Tester!$/);
+    assert.equal(menuLines[3], "_Daftar perintah yang tersedia_");
     assert.ok(menu.includes(".tukar [jumlah Point 1-50]"));
     assert.ok(menu.includes(".bank [deposit|tarik jumlah]"));
     assert.ok(menu.includes(".quota — Lihat kuota dan paket isi ulang minimum, basic, max"));
-    assert.ok(menu.includes(".wordle - Tebak kata 5 huruf"));
+    assert.ok(menu.includes(".wordle (Alpha) - Tebak kata 5 huruf"));
     assert.doesNotMatch(menu, /\.wordle .*COMING SOON/i);
     assert.ok(menu.includes(".tt — Unduh dari TikTok"));
     const financeStart = menu.indexOf("<💰 Keuangan virtual>");
@@ -234,5 +247,29 @@ describe("whatsapp menu", () => {
     await menuCommand.run({ message: makeMessage(sock), args: "", role: "member" });
 
     assert.equal(sent.some((item) => item.jid === "12345@g.us"), false);
+  });
+
+  it("shows the DANA/GoPay line from the owner number", () => {
+    process.env.OWNER_NUMBER = "6281234567890";
+    process.env.OWNER_NUMBERS = "6289876543210";
+    delete process.env.BOT_DONATION;
+
+    const menu = buildMenu("teman", "member");
+
+    assert.ok(menu.includes("Donasi: DANA/GoPay 081234567890 / 089876543210"));
+    assert.ok(menu.indexOf("Donasi:") < menu.indexOf("YuuriBot adalah bot open-source"));
+    assert.ok(menu.indexOf("*Yuuri Bot V1.2.0✨*") < menu.indexOf("Donasi:"));
+  });
+
+  it("prefers the BOT_DONATION text and hides the line when nothing is set", () => {
+    process.env.OWNER_NUMBER = "6281234567890";
+    process.env.BOT_DONATION = "Dukung bot lewat Saweria: https://saweria.co/example";
+
+    assert.ok(buildMenu("teman", "member").includes(process.env.BOT_DONATION));
+
+    delete process.env.OWNER_NUMBER;
+    delete process.env.OWNER_NUMBERS;
+    delete process.env.BOT_DONATION;
+    assert.doesNotMatch(buildMenu("teman", "member"), /Donasi:|Dukung bot/);
   });
 });

@@ -17,12 +17,12 @@ import { maybeHandleBratReply } from "./commands/brat.js";
 import { menuCommand } from "./commands/menu.js";
 import { maybeHandlePlayReply } from "./commands/play.js";
 import { maybeHandleWordleReply } from "./commands/wordle.js";
-import { generateGeminiReply, geminiChatErrorMessage, type GeminiImage } from "../../lib/gemini-chat.js";
-import { consumeStickerExplanation, findCatalogSticker, getStickerForName, getStickerOptions, requestStickerExplanation, whatsappStickerId } from "../../lib/sticker-catalog.js";
+import { runWhatsAppAiReply } from "./ai-reply.js";
+import { findCatalogSticker, requestStickerExplanation, whatsappStickerId } from "../../lib/sticker-catalog.js";
 import { runOwnerToggle, runToggle } from "./commands/toggle.js";
 import { normalizeMessageContent } from "@whiskeysockets/baileys";
 import { runtimeOptions, writeLog } from "../../lib/runtime.js";
-import { isMediaSendTimeout, replyTo, sendSticker, sendText, wasSentByBot } from "./reply.js";
+import { isMediaSendTimeout, replyTo, sendText, wasSentByBot } from "./reply.js";
 import type { IncomingMessage } from "./types.js";
 import { readFile } from "node:fs/promises";
 import { handleShellMessage, isBotPaused, isShellResumeCommand } from "../shell.js";
@@ -76,50 +76,6 @@ function removeWhatsAppBotMention(text: string, message: IncomingMessage): strin
   return text.replace(mention, "$1").trim();
 }
 
-async function runWhatsAppAiReply(
-  message: IncomingMessage,
-  role: "owner" | "admin" | "member",
-  prompt: string,
-  image?: GeminiImage,
-): Promise<void> {
-  const reply = replyTo(message);
-  const quota = getQuota("whatsapp", message.userId, role, message.name);
-  if (role !== "owner" && quota.quotaLeft < 1) {
-    await sendText(reply, `Kuota harian habis. Diatur ulang dalam ${formatWait(quota.resetInSeconds)}.`);
-    return;
-  }
-  const rate = checkRateLimit("whatsapp", message.userId);
-  if (!rate.allowed) {
-    await sendText(reply, `Terlalu banyak permintaan. Coba lagi dalam ${formatWait(rate.retryAfterSeconds)}.`);
-    return;
-  }
-
-  const pending = consumeStickerExplanation("whatsapp", message.chatId, message.userId);
-  const contextualPrompt = pending
-    ? `Konteks: pengguna baru saja menjelaskan arti stiker yang belum dikenal. Gunakan penjelasan ini sekali saja.\nPenjelasan pengguna: ${prompt}`
-    : prompt;
-  try {
-    const response = await generateGeminiReply(
-      "whatsapp",
-      message.userId,
-      contextualPrompt,
-      message.chatId,
-      role === "owner",
-      getStickerOptions("whatsapp"),
-      message.name ?? "",
-      image,
-    );
-    if (role !== "owner") consumeQuota("whatsapp", message.userId);
-    await sendText(reply, response.text);
-    if (response.stickerName) {
-      const sticker = getStickerForName("whatsapp", response.stickerName);
-      if (sticker?.stickerData) await sendSticker(reply, Buffer.from(sticker.stickerData)).catch(() => undefined);
-    }
-  } catch (error) {
-    await sendText(reply, geminiChatErrorMessage(error));
-  }
-}
-
 async function handleWhatsAppSticker(message: IncomingMessage): Promise<void> {
   const content = normalizeMessageContent(message.message.message);
   if (!content?.stickerMessage) return;
@@ -162,7 +118,7 @@ async function handleWhatsAppImage(message: IncomingMessage, prompt: string): Pr
       message,
       resolveRole(message.phone, false),
       prompt || "Lihat gambar yang kukirim dan tanggapi secara alami.",
-      { mimeType: imageMessage.mimetype || "image/jpeg", data },
+      { image: { mimeType: imageMessage.mimetype || "image/jpeg", data } },
     );
   } catch (error) {
     console.error("Gagal mengunduh gambar WhatsApp untuk AI:", error);
