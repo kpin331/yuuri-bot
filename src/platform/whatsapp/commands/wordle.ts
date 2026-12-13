@@ -1,7 +1,7 @@
 import { getCommandPrefix } from "../../../lib/config.js";
 import { isCommandEnabled, isDatabaseReady } from "../../../lib/db.js";
 import { formatWordleBoard, normalizeWordleGuess, pickWordleWord, WORDLE_MAX_GUESSES } from "../../../lib/wordle.js";
-import { awardWordleWin, getWordleSession, recordWordleGuess, startWordleSession } from "../../../lib/wordle-storage.js";
+import { awardWordleWin, getWordleSession, recordWordleGuess, startWordleSession, surrenderWordleSession } from "../../../lib/wordle-storage.js";
 import { replyTo, sendText } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
@@ -48,6 +48,34 @@ export const wordleCommand: WaCommand = {
 
     startWordleSession("whatsapp", chatId, userId, pickWordleWord());
     await sendText(reply, `Wordle (Alpha) dimulai. Masih mungkin ada bug. Tebak kata lima huruf dalam ${WORDLE_MAX_GUESSES} kesempatan. Kirim satu kata sebagai pesan biasa.`);
+  },
+};
+
+export const wordleSurrenderCommand: WaCommand = {
+  name: "nyerah",
+  free: true,
+  awardXp: false,
+  run: async ({ message }) => {
+    const reply = replyTo(message);
+    if (!isDatabaseReady()) {
+      await sendText(reply, "Penyimpanan Wordle sedang tidak tersedia.");
+      return;
+    }
+
+    const result = surrenderWordleSession("whatsapp", message.chatId, message.userId);
+    if (!result) {
+      await sendText(reply, `Tidak ada ronde Wordle yang sedang berjalan. Mulai dengan ${getCommandPrefix()}wordle.`);
+      return;
+    }
+
+    const lines: string[] = [];
+    const board = formatWordleBoard(result.session.solution, result.session.guesses);
+    if (board) lines.push(board);
+    lines.push(
+      `Kamu menyerah. Kata: ${result.session.solution.toLocaleUpperCase("id-ID")}.`,
+      statsSummary(result.stats.games, result.stats.wins),
+    );
+    await sendText(reply, lines.join("\n"));
   },
 };
 

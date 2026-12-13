@@ -14,8 +14,9 @@ import {
   getWordleStats,
   recordWordleGuess,
   startWordleSession,
+  surrenderWordleSession,
 } from "../src/lib/wordle-storage.js";
-import { maybeHandleWordleReply, wordleCommand } from "../src/platform/whatsapp/commands/wordle.js";
+import { maybeHandleWordleReply, wordleCommand, wordleSurrenderCommand } from "../src/platform/whatsapp/commands/wordle.js";
 import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
 
 function makeMessage(text: string): { message: IncomingMessage; sent: string[] } {
@@ -98,6 +99,19 @@ describe("wordle sessions", () => {
     assert.deepEqual(getWordleStats("whatsapp", "chat", "user"), { games: 1, wins: 0 });
   });
 
+  it("counts a surrender as a loss and clears the round", () => {
+    startWordleSession("whatsapp", "chat", "user", "rumah");
+    recordWordleGuess("whatsapp", "chat", "user", "mobil");
+
+    const result = surrenderWordleSession("whatsapp", "chat", "user");
+
+    assert.equal(result?.session.solution, "rumah");
+    assert.deepEqual(result?.session.guesses, ["mobil"]);
+    assert.deepEqual(result?.stats, { games: 1, wins: 0 });
+    assert.equal(getWordleSession("whatsapp", "chat", "user"), null);
+    assert.equal(surrenderWordleSession("whatsapp", "chat", "user"), null);
+  });
+
   it("awards the win once per day", async () => {
     const first = await awardWordleWin({
       platform: "whatsapp",
@@ -135,5 +149,25 @@ describe("whatsapp wordle command", () => {
 
     assert.match(sent[0] ?? "", /Wordle \(Alpha\) dimulai/);
     assert.notEqual(getWordleSession("whatsapp", message.chatId, message.userId), null);
+  });
+
+  it("ends an active round with the answer and a loss", async () => {
+    startWordleSession("whatsapp", "111@s.whatsapp.net", "222", "rumah");
+    recordWordleGuess("whatsapp", "111@s.whatsapp.net", "222", "mobil");
+    const { message, sent } = makeMessage(".nyerah");
+
+    await wordleSurrenderCommand.run({ message, args: "", role: "member" });
+
+    assert.match(sent[0] ?? "", /Kamu menyerah\. Kata: RUMAH\./);
+    assert.match(sent[0] ?? "", /Statistik: 1 permainan, 0 menang/);
+    assert.equal(getWordleSession("whatsapp", message.chatId, message.userId), null);
+  });
+
+  it("explains when there is no round to surrender", async () => {
+    const { message, sent } = makeMessage(".nyerah");
+
+    await wordleSurrenderCommand.run({ message, args: "", role: "member" });
+
+    assert.match(sent[0] ?? "", /Tidak ada ronde Wordle/);
   });
 });

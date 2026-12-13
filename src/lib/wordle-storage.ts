@@ -74,6 +74,25 @@ export function getWordleStats(platform: string, chatId: string, userId: string)
   return readStats(row);
 }
 
+function finishWordleSession(
+  platform: string,
+  chatId: string,
+  userId: string,
+  won: boolean,
+): void {
+  const db = database();
+  db.prepare(
+    "DELETE FROM wordle_sessions WHERE platform = ? AND chat_id = ? AND user_id = ?",
+  ).run(platform, chatId, userId);
+  db.prepare(
+    `INSERT INTO wordle_stats (platform, chat_id, user_id, games, wins)
+     VALUES (?, ?, ?, 1, ?)
+     ON CONFLICT(platform, chat_id, user_id) DO UPDATE SET
+       games = wordle_stats.games + 1,
+       wins = wordle_stats.wins + excluded.wins`,
+  ).run(platform, chatId, userId, won ? 1 : 0);
+}
+
 export function recordWordleGuess(
   platform: string,
   chatId: string,
@@ -98,16 +117,7 @@ export function recordWordleGuess(
     const finished = won || session.guesses.length >= WORDLE_MAX_GUESSES;
 
     if (finished) {
-      db.prepare(
-        "DELETE FROM wordle_sessions WHERE platform = ? AND chat_id = ? AND user_id = ?",
-      ).run(platform, chatId, userId);
-      db.prepare(
-        `INSERT INTO wordle_stats (platform, chat_id, user_id, games, wins)
-         VALUES (?, ?, ?, 1, ?)
-         ON CONFLICT(platform, chat_id, user_id) DO UPDATE SET
-           games = wordle_stats.games + 1,
-           wins = wordle_stats.wins + excluded.wins`,
-      ).run(platform, chatId, userId, won ? 1 : 0);
+      finishWordleSession(platform, chatId, userId, won);
     } else {
       db.prepare(
         "UPDATE wordle_sessions SET guesses = ?, updated_at = ? WHERE platform = ? AND chat_id = ? AND user_id = ?",
@@ -119,6 +129,38 @@ export function recordWordleGuess(
       : null;
     db.exec("COMMIT");
     return { session, finished, won, stats };
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export interface WordleSurrenderResult {
+  session: WordleSession;
+  stats: WordleStats;
+}
+
+export function surrenderWordleSession(
+  platform: string,
+  chatId: string,
+  userId: string,
+): WordleSurrenderResult | null {
+  const db = database();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const row = db.prepare(
+      "SELECT solution, guesses FROM wordle_sessions WHERE platform = ? AND chat_id = ? AND user_id = ?",
+    ).get(platform, chatId, userId) as SessionRow | undefined;
+    if (!row) {
+      db.exec("COMMIT");
+      return null;
+    }
+
+    const session = readSession(row);
+    finishWordleSession(platform, chatId, userId, false);
+    const stats = getWordleStats(platform, chatId, userId);
+    db.exec("COMMIT");
+    return { session, stats };
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;

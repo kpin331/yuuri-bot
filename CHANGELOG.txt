@@ -5,6 +5,7 @@ ubah:
 tambah:
 - Command .owner untuk mengirim kontak WhatsApp pemilik dari OWNER_NUMBER dan OWNER_NUMBERS.
 - Command .aiask (alias .ask) untuk bertanya langsung ke AI, memakai 1 kuota per jawaban.
+- Command .nyerah untuk mengakhiri ronde Wordle dan melihat jawabannya.
 fix:
 - Kamus Wordle tidak lagi menolak kata lima huruf yang umum seperti rumah dan minum.
 - Batas kesempatan dan klaim XP harian Wordle mengikuti WORDLE_MAX_GUESSES dan TIMEZONE.

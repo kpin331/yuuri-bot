@@ -27,7 +27,7 @@ import { chanceCommand } from "./chance.js";
 import { purgeCommand } from "./purge.js";
 import { economyCommands } from "./economy.js";
 import { broadcastCommand } from "./broadcast.js";
-import { wordleCommand } from "./wordle.js";
+import { wordleCommand, wordleSurrenderCommand } from "./wordle.js";
 import { rpgCommand } from "./rpg.js";
 import { stickerAddCommand, stickerRemoveCommand } from "./sticker-catalog.js";
 import { aiResetCommand } from "./ai-reset.js";
@@ -72,6 +72,7 @@ const ALL: WaCommand[] = [
   pinCommand,
   pixivCommand,
   wordleCommand,
+  wordleSurrenderCommand,
   rpgCommand,
   rollCommand,
   flipCommand,

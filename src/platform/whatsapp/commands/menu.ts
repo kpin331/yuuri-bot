@@ -51,6 +51,7 @@ function sections(): Section[] {
         { name: "rpg", label: `${p}rpg - Petualangan taktis (beta)` },
         { name: "monopoly", label: `${p}monopoly (COMING SOON)` },
         { name: "wordle", label: `${p}wordle (Alpha) - Tebak kata 5 huruf` },
+        { name: "nyerah", label: `${p}nyerah - Menyerah dan lihat jawaban Wordle` },
         { name: "ulartangga", label: `${p}ulartangga (COMING SOON)` },
       ],
     },
