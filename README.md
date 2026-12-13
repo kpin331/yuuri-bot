@@ -105,7 +105,7 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 | --- | --- |
 | `wordle` | Memulai permainan tebak kata lima huruf (Alpha, masih mungkin ada bug). |
 | `nyerah` | Mengakhiri ronde Wordle, menampilkan jawabannya, dan mencatatnya sebagai kekalahan. |
-| `rpg` | Membuat karakter, bertualang, bertarung, dan membeli perlengkapan. |
+| `rpg` | Membuat karakter, bertualang, bertarung, dan membeli perlengkapan. `rpg bantuan` menampilkan daftar aksi. |
 | `slot`, `roulette`, `blackjack` | Menjalankan permainan sesuai namanya dengan saldo virtual bot. |
 | `coinflip`, alias `coin` | Menjalankan permainan tebak sisi koin dengan saldo virtual. |
 | `wallet` | Menampilkan saldo dompet dan Point. |

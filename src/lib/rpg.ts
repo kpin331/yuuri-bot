@@ -1,6 +1,6 @@
 export const CLASSES = {
   warrior: { hp: 120, mana: 24, attack: 19, armor: 6, skill: "Hantaman: damage ganda dan ganggu niat musuh" },
-  mage: { hp: 85, mana: 48, attack: 17, armor: 2, skill: "Bola api: damage ganda ke semua musuh" },
+  mage: { hp: 85, mana: 48, attack: 17, armor: 2, skill: "Bola api: damage ganda ke semua musuh, abaikan perisai" },
   rogue: { hp: 95, mana: 30, attack: 21, armor: 3, skill: "Tusuk: damage tiga kali, abaikan perisai" },
   ranger: { hp: 100, mana: 36, attack: 20, armor: 3, skill: "Panah pengikat: damage ganda dan ganggu niat musuh" },
   cleric: { hp: 110, mana: 42, attack: 16, armor: 4, skill: "Cahaya: pulihkan 30 HP dan serang musuh" },
@@ -19,7 +19,8 @@ const MONSTERS = [
 ];
 const GROUPS = [[0], [1], [2, 3], [4]];
 const SCALE = { easy: 0.75, normal: 1, hard: 1.3 };
-export function level(c: Character): number { return Math.min(30, 1 + Math.floor(c.xp / 100)); }
+export const MAX_LEVEL = 30;
+export function level(c: Character): number { return Math.min(MAX_LEVEL, 1 + Math.floor(c.xp / 100)); }
 function stats(c: Character) {
   const base = CLASSES[c.role];
   return { hp: base.hp + (level(c) - 1) * 8, mana: base.mana, attack: base.attack + (level(c) - 1) * 2 + c.weapon * 3, armor: base.armor + c.armor * 2 };
@@ -41,14 +42,26 @@ function intent(e: Enemy): string {
   if (e.kind === 3) return e.turn % 2 ? "kutukan (abaikan armor)" : "menyembuhkan sekutu";
   return ["serangan biasa", "hantaman berat", "memanggil goblin"][e.turn % 3]!;
 }
-function help(prefix: string): string {
-  return [`${prefix}rpg mulai [easy|normal|hard] — default Normal`, `${prefix}rpg serang [nomor] | skill [nomor]`, `${prefix}rpg bertahan | potion | kabur`, `${prefix}rpg tas | upgrade senjata | upgrade armor | quest`, "Skill: 8 mana. Bertahan: damage berkurang 65%, pulih 4 mana.", "Kalah/kabur: simpan separuh loot perjalanan. Perlengkapan lama aman."].join("\n");
+export function renderRpgHelp(prefix: string): string {
+  return [
+    `${prefix}rpg mulai [easy|normal|hard], default Normal`,
+    `${prefix}rpg serang [nomor] | skill [nomor]`,
+    `${prefix}rpg bertahan | potion | kabur`,
+    `${prefix}rpg tas | upgrade senjata | upgrade armor | quest`,
+    `${prefix}rpg toko`,
+    `${prefix}rpg beli potion | senjata | armor`,
+    "Skill: 8 mana. Bertahan: damage berkurang 65%, pulih 4 mana.",
+    "Kalah/kabur: simpan separuh loot perjalanan. Perlengkapan lama aman.",
+  ].join("\n");
 }
 export function renderRpg(c: Character, prefix: string): string {
   const a = c.adventure;
-  const title = `${c.role.toUpperCase()} · Level ${level(c)} · XP ${c.xp}\nGold ${c.gold} · Material ${c.materials} · Senjata +${c.weapon} · Armor +${c.armor}\nCadangan potion ${c.storedPotions ?? 0} · ${prefix}rpg toko (saldo kasino)`;
-  if (!a) return `${title}\nKota · Quest: kalahkan Kepala Goblin (${c.wins > 0 ? "selesai" : "belum selesai"}).\n${CLASSES[c.role].skill}\n${help(prefix)}`;
-  return `${title}\nHutan Goblin · ${a.difficulty} · Encounter ${a.stage + 1}/4\nHP ${a.hp}/${stats(c).hp} · Mana ${a.mana}/${stats(c).mana} · Potion ${a.potions}\nLoot sementara: ${a.gold} gold, ${a.xp} XP, ${a.materials} material\n${a.enemies.map((e, i) => `${i + 1}. ${MONSTERS[e.kind]!.name} · HP ${e.hp}/${e.maxHp}\nNiat: ${intent(e)}`).join("\n")}\n${CLASSES[c.role].skill}\n${help(prefix)}`;
+  const lv = level(c);
+  const levelText = lv >= MAX_LEVEL ? `Level ${MAX_LEVEL} (MAX) · XP ${c.xp}` : `Level ${lv} · XP ${c.xp} (${c.xp % 100}/100)`;
+  const title = `${c.role.toUpperCase()} · ${levelText}\nGold ${c.gold} · Material ${c.materials} · Senjata +${c.weapon} · Armor +${c.armor}\nCadangan potion ${c.storedPotions ?? 0} · ${prefix}rpg toko (saldo kasino)`;
+  if (!a) return `${title}\nKota · Quest: kalahkan Kepala Goblin (${c.wins > 0 ? "selesai" : "belum selesai"}).\n${CLASSES[c.role].skill}\n${prefix}rpg mulai [easy|normal|hard] · ${prefix}rpg bantuan`;
+  const s = stats(c);
+  return `${title}\nHutan Goblin · ${a.difficulty} · Encounter ${a.stage + 1}/4\nHP ${a.hp}/${s.hp} · Mana ${a.mana}/${s.mana} · Potion ${a.potions}\nLoot sementara: ${a.gold} gold, ${a.xp} XP, ${a.materials} material\n${a.enemies.map((e, i) => `${i + 1}. ${MONSTERS[e.kind]!.name} · HP ${e.hp}/${e.maxHp}\nNiat: ${intent(e)}`).join("\n")}\n${CLASSES[c.role].skill}\nAksi: ${prefix}rpg serang [nomor] | skill [nomor] | bertahan | potion | kabur\nDetail: ${prefix}rpg bantuan`;
 }
 function settle(c: Character, won: boolean): string {
   const a = c.adventure!;

@@ -1,7 +1,7 @@
 import { getDb } from "./db.js";
 import { getWallet, isBalanceFrozen } from "./casino-storage.js";
 import { prepareRpgPurchase, renderRpgShop } from "./rpg-shop.js";
-import { actRpg, CLASSES, createCharacter, renderRpg, type Character, type Role } from "./rpg.js";
+import { actRpg, CLASSES, createCharacter, renderRpg, renderRpgHelp, type Character, type Role } from "./rpg.js";
 
 export function handleRpg(platform: string, userId: string, input: string, prefix: string, messageId: string): string {
   const db = getDb();
@@ -25,7 +25,9 @@ export function handleRpg(platform: string, userId: string, input: string, prefi
     } else {
       const [action, ...args] = input.trim().toLowerCase().split(/\s+/);
       let outcome: string;
-      if (action === "toko") {
+      if (action === "bantuan") {
+        outcome = args.length ? "Gunakan bantuan tanpa argumen." : renderRpgHelp(prefix);
+      } else if (action === "toko") {
         outcome = args.length ? "Gunakan toko tanpa argumen." : renderRpgShop(character, prefix, getWallet(userId)?.balance ?? 0);
       } else if (action === "beli") {
         const purchase = prepareRpgPurchase(character, args.join(" "));
