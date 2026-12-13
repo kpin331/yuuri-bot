@@ -15,7 +15,7 @@ import { escapeHtml } from "./info.js";
 
 const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB", "PB"];
 
-function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number): string {
   if (bytes < 0 || !Number.isFinite(bytes)) return "Tidak diketahui";
   let value = bytes;
   let unit = 0;
@@ -31,9 +31,10 @@ function percent(used: number, total: number): string {
   return `${Math.round((used / total) * 100)}%`;
 }
 
-function formatDuration(seconds: number): string {
+export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "Tidak diketahui";
   const total = Math.floor(seconds);
+  if (total < 60) return `${total} detik`;
   const days = Math.floor(total / 86400);
   const hours = Math.floor((total % 86400) / 3600);
   const minutes = Math.floor((total % 3600) / 60);
@@ -52,7 +53,7 @@ async function describeStorage(): Promise<string> {
     const free = stats.bavail * stats.bsize;
     const used = total - free;
     if (total <= 0) return "Tidak diketahui";
-    return `${formatBytes(used)} / ${formatBytes(total)} (${percent(used, total)}) — ${root}`;
+    return `${formatBytes(used)} / ${formatBytes(total)} (${percent(used, total)}) di ${root}`;
   } catch {
     return "Tidak diketahui";
   }
@@ -73,7 +74,7 @@ export async function buildSystemReport(): Promise<string> {
     "🖥 <b>Info Sistem</b>",
     `<b>Perangkat</b>: ${escapeHtml(hostname())}`,
     `<b>Sistem operasi</b>: ${escapeHtml(`${osType()} ${release()} (${platform()} ${arch()})`)}`,
-    `<b>Prosesor</b>: ${escapeHtml(cpuModel)} — ${cpuCount} inti`,
+    `<b>Prosesor</b>: ${escapeHtml(cpuModel)} (${cpuCount} inti)`,
     `<b>RAM</b>: ${formatBytes(usedRam)} / ${formatBytes(totalRam)} (${percent(usedRam, totalRam)})`,
     `<b>Penyimpanan</b>: ${escapeHtml(await describeStorage())}`,
     `<b>Waktu aktif sistem</b>: ${formatDuration(uptime())}`,

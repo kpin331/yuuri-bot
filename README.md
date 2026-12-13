@@ -119,7 +119,7 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 
 | Command | Fungsi dan akses |
 | --- | --- |
-| `!ping`, `!neoping` | Memeriksa respons bot. `!neoping` juga menampilkan informasi sistem. Untuk admin grup atau pemilik. |
+| `!ping`, `!neoping` | Memeriksa respons bot. `!ping` juga menampilkan kondisi prosesor, RAM, penyimpanan laptop dan flashdisk E:, uptime laptop dan bot, memori Node.js, serta kecepatan jaringan. `!neoping` menampilkan ringkasan sistem. Untuk admin grup atau pemilik. |
 | `!groupinfo` | Menampilkan identitas dan jumlah anggota grup. Untuk admin grup atau pemilik. |
 | `ban`, `unban` | Memblokir pengguna atau membuka blokirnya. Untuk admin atau pemilik. |
 | `bangroup` | Memblokir pengguna dan menghapus pesannya di grup selama blokir berlaku. Untuk admin atau pemilik. |

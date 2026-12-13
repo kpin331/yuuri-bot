@@ -34,7 +34,7 @@ function sections(): Section[] {
         { name: "owner", label: `${p}owner - Kirim kontak pemilik bot` },
         { name: "userinfo", label: `${p}userinfo — Tampilkan statistik dan kuota` },
         { name: "d", label: `${p}d — Hapus pesan yang dibalas` },
-        { name: "ping", label: "!ping — Cek respons bot (admin grup)" },
+        { name: "ping", label: "!ping - Cek respons dan kondisi laptop (admin grup)" },
         { name: "neoping", label: "!neoping — Cek respons dan sistem (admin grup)" },
         { name: "groupinfo", label: "!groupinfo — Tampilkan info grup (admin grup)" },
         { name: "quota", label: `${p}quota — Lihat kuota dan paket isi ulang minimum, basic, max` },

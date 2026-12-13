@@ -1,6 +1,12 @@
 import { replyTo, sendText } from "../reply.js";
 import type { WaCommand } from "../types.js";
-import { formatSystemDiagnostics, getSystemDiagnostics, splitStatusMessage } from "../../../lib/system-status.js";
+import {
+  formatPingStatus,
+  formatSystemDiagnostics,
+  getPingStatus,
+  getSystemDiagnostics,
+  splitStatusMessage,
+} from "../../../lib/system-status.js";
 
 export const pingCommand: WaCommand = {
   name: "ping",
@@ -11,7 +17,8 @@ export const pingCommand: WaCommand = {
     const timestamp = Number(message.message.messageTimestamp ?? Math.floor(sentAt / 1000));
     const elapsed = Math.max(0, sentAt - timestamp * 1000);
     const reply = replyTo(message);
-    await sendText(reply, `Waktu respons: ${elapsed} ms`);
+    const status = await getPingStatus({ measureSpeed: process.env.PING_SPEEDTEST !== "off" });
+    await sendText(reply, formatPingStatus(elapsed, status));
   },
 };
 

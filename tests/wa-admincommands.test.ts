@@ -37,10 +37,12 @@ const previous = {
   everyone: process.env.EVERYONE,
   owner: process.env.OWNER_NUMBER,
   admins: process.env.ADMIN_NUMBERS,
+  speedtest: process.env.PING_SPEEDTEST,
 };
 
 beforeEach(() => {
   process.env.EVERYONE = "true";
+  process.env.PING_SPEEDTEST = "off";
   delete process.env.OWNER_NUMBER;
   delete process.env.ADMIN_NUMBERS;
 });
@@ -52,15 +54,20 @@ afterEach(() => {
   else process.env.OWNER_NUMBER = previous.owner;
   if (previous.admins === undefined) delete process.env.ADMIN_NUMBERS;
   else process.env.ADMIN_NUMBERS = previous.admins;
+  if (previous.speedtest === undefined) delete process.env.PING_SPEEDTEST;
+  else process.env.PING_SPEEDTEST = previous.speedtest;
 });
 
 describe("WhatsApp admin group commands", () => {
   it("allows a group admin to use !ping and groupinfo", async () => {
     const ping = createMessage("!ping");
     await handleIncoming(ping.message);
-    assert.match(ping.sent[0]?.text ?? "", /^Waktu respons: \d+ ms/);
+    assert.match(ping.sent[0]?.text ?? "", /^PONG!\nWaktu: \d+ ms/);
     assert.equal(ping.sent.length, 1);
-    assert.match(ping.sent[0]?.text ?? "", /^Waktu respons: \d+ ms$/);
+    assert.match(ping.sent[0]?.text ?? "", /Prosesor: /);
+    assert.match(ping.sent[0]?.text ?? "", /RAM: /);
+    assert.match(ping.sent[0]?.text ?? "", /Uptime bot: /);
+    assert.match(ping.sent[0]?.text ?? "", /Download: tidak tersedia/);
     const neoping = createMessage("!neoping");
     await handleIncoming(neoping.message);
     assert.ok(neoping.sent.some((message) => message.text?.includes("Node.js memakai memori:")));
