@@ -20,6 +20,18 @@ export interface PixivIllust {
   pageUrl: string;
   tags: string[];
   createDate?: string;
+  aiType?: number;
+}
+
+export interface PixivApiIllust {
+  id?: number;
+  x_restrict?: number;
+  illust_ai_type?: number;
+  title?: string;
+  create_date?: string;
+  user?: { name?: string };
+  tags?: Array<{ name?: string }>;
+  image_urls?: { large?: string; medium?: string; square_medium?: string; original?: string };
 }
 
 interface TokenState {
@@ -86,11 +98,52 @@ async function getAccessToken(refreshToken: string): Promise<string> {
   return tokenState.accessToken;
 }
 
-export async function searchIllust(
+const R18_TAGS = new Set(["r-18", "r18", "r-18g", "r18g"]);
+
+export function selectPixivIllusts(
+  illusts: Array<PixivApiIllust | null | undefined>,
+  nsfw = false,
+  limit = 6,
+  excludeAi = true,
+): PixivIllust[] {
+  const selected: PixivIllust[] = [];
+  for (const illust of illusts) {
+    if (selected.length >= limit) break;
+    if (!illust?.id) continue;
+    if (excludeAi && illust.illust_ai_type === 2) continue;
+    if (!nsfw) {
+      if (illust.x_restrict !== undefined && illust.x_restrict !== 0) continue;
+      if ((illust.tags ?? []).some((tag) => R18_TAGS.has(String(tag.name ?? "").trim().toLowerCase()))) continue;
+    }
+
+    const imageUrl =
+      illust.image_urls?.large ??
+      illust.image_urls?.medium ??
+      illust.image_urls?.square_medium ??
+      illust.image_urls?.original;
+    if (!imageUrl) continue;
+
+    selected.push({
+      id: illust.id,
+      title: illust.title?.trim() || "Untitled",
+      author: illust.user?.name?.trim() || "Tidak diketahui",
+      imageUrl,
+      pageUrl: `https://www.pixiv.net/artworks/${illust.id}`,
+      tags: (illust.tags ?? []).map((tag) => tag.name?.trim()).filter((name): name is string => Boolean(name)),
+      createDate: illust.create_date,
+      aiType: illust.illust_ai_type,
+    });
+  }
+  return selected;
+}
+
+export async function searchIllusts(
   refreshToken: string,
   word: string,
-  nsfw: boolean = false,
-): Promise<PixivIllust | null> {
+  nsfw = false,
+  limit = 6,
+  excludeAi = true,
+): Promise<PixivIllust[]> {
   const accessToken = await getAccessToken(refreshToken);
 
   const url = new URL(`${API_BASE}/v1/search/illust`);
@@ -99,6 +152,7 @@ export async function searchIllust(
   url.searchParams.set("sort", "date_desc");
   url.searchParams.set("filter", "for_android");
   url.searchParams.set("include_translated_tags", "true");
+  if (excludeAi) url.searchParams.set("search_ai_type", "1");
 
   const res = await fetch(url, {
     headers: { ...API_HEADERS, Authorization: `Bearer ${accessToken}` },
@@ -106,53 +160,17 @@ export async function searchIllust(
   });
   if (!res.ok) throw new Error(`Pencarian Pixiv gagal (HTTP ${res.status})`);
 
-  const data = (await res.json()) as {
-    illusts?: Array<{
-      id?: number;
-      x_restrict?: number;
-      title?: string;
-      create_date?: string;
-      user?: { name?: string };
-      tags?: Array<{ name?: string }>;
-      image_urls?: { large?: string; medium?: string; square_medium?: string; original?: string };
-    }>;
-  };
+  const data = (await res.json()) as { illusts?: Array<PixivApiIllust | null> };
+  return selectPixivIllusts(data.illusts ?? [], nsfw, limit, excludeAi);
+}
 
-  const R18_TAGS = new Set(["r-18", "r18", "r-18g", "r18g"]);
-
-  const illusts = data.illusts ?? [];
-  let selected: (typeof illusts)[number] | null = null;
-
-  if (nsfw) {
-    selected = illusts.find((i) => i?.id) ?? null;
-  } else {
-    selected =
-      illusts.find(
-        (i) =>
-          i?.id &&
-          (i.x_restrict === undefined || i.x_restrict === 0) &&
-          !(i.tags ?? []).some((t) => R18_TAGS.has(String(t.name ?? "").trim().toLowerCase())),
-      ) ?? null;
-  }
-
-  if (!selected?.id) return null;
-
-  const imageUrl =
-    selected.image_urls?.large ??
-    selected.image_urls?.medium ??
-    selected.image_urls?.square_medium ??
-    selected.image_urls?.original;
-  if (!imageUrl) return null;
-
-  return {
-    id: selected.id,
-    title: selected.title?.trim() || "Untitled",
-    author: selected.user?.name?.trim() || "Tidak diketahui",
-    imageUrl,
-    pageUrl: `https://www.pixiv.net/artworks/${selected.id}`,
-    tags: (selected.tags ?? []).map((t) => t.name?.trim()).filter((n): n is string => !!n),
-    createDate: selected.create_date,
-  };
+export async function searchIllust(
+  refreshToken: string,
+  word: string,
+  nsfw: boolean = false,
+): Promise<PixivIllust | null> {
+  const [illust] = await searchIllusts(refreshToken, word, nsfw, 1, false);
+  return illust ?? null;
 }
 
 export async function downloadIllust(imageUrl: string): Promise<Buffer> {

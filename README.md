@@ -81,8 +81,10 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 | `play` | Mencari lagu atau video di YouTube dan mengirim hasilnya sebagai audio atau video. |
 | `dl` | Mendeteksi platform dari tautan dan mengunduh medianya. |
 | `ig`, `x`, `fb`, `tt` | Mengunduh media dari Instagram, X, Facebook, dan TikTok sesuai nama command. |
-| `pin` | Mencari gambar Pinterest dari kata kunci atau tautan. |
-| `pixiv` | Mencari ilustrasi Pixiv. |
+| `pin` | Mencari hingga empat gambar Pinterest dari kata kunci atau tautan, lalu menyaring hasil AI. |
+| `pixiv` | Mencari ilustrasi Pixiv non-AI, dengan penyaringan hasil AI. |
+
+`pin` dan `pixiv` memakai metadata gambar dan pemeriksaan vision, bukan tag saja. Pixiv juga memakai flag AI resmi. Gemini dicoba lebih dulu, lalu Nemotron lewat `OPENROUTER_API`. Matikan penyaringan dengan `AI_IMAGE_FILTER=off`.
 
 ### Alat bantu
 
@@ -103,8 +105,9 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 
 | Command | Fungsi |
 | --- | --- |
-| `wordle` | Memulai permainan tebak kata lima huruf (Alpha, masih mungkin ada bug). |
+| `wordle` | Memulai permainan tebak kata lima huruf. |
 | `nyerah` | Mengakhiri ronde Wordle, menampilkan jawabannya, dan mencatatnya sebagai kekalahan. |
+| `ulartangga`, alias `ular` | Bermain ular tangga lawan bot di papan 1 sampai 100 (Alpha). Menang memberi 20 XP sekali sehari. |
 | `rpg` | Membuat karakter, bertualang, bertarung, dan membeli perlengkapan. `rpg bantuan` menampilkan daftar aksi. |
 | `slot`, `roulette`, `blackjack` | Menjalankan permainan sesuai namanya dengan saldo virtual bot. |
 | `coinflip`, alias `coin` | Menjalankan permainan tebak sisi koin dengan saldo virtual. |
