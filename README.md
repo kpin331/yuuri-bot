@@ -58,7 +58,7 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 | Command | Fungsi |
 | --- | --- |
 | `menu`, alias `help` | Menampilkan menu. Pesan `help` juga bisa dikirim tanpa awalan. |
-| `owner` | Mengirim kontak WhatsApp pemilik bot dari `OWNER_NUMBER` dan `OWNER_NUMBERS`. |
+| `owner` | Mengirim kontak WhatsApp pemilik bot dari `OWNER_NUMBER` dan `OWNER_NUMBERS`, ditambah K'pin sebagai pemilik asli Yuuri Bot beserta foto profilnya. |
 | `jarvis` | Kirim kata ini tanpa awalan untuk mendapat sapaan dan menu. |
 | `.cara-pakai` | Menampilkan petunjuk command tertentu. WhatsApp juga menerima `.cara_pakai`. |
 | `userinfo` | Menampilkan informasi dan statistik pengguna. |
@@ -77,6 +77,7 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 | `toimg` | Mengubah stiker menjadi gambar PNG. |
 | `.tovid` | Mengubah stiker menjadi MP4, termasuk suara jika tersedia. |
 | `burik` | Mengompres foto menjadi JPEG 176 px atau video menjadi MP4 176×144 pada 10 fps. |
+| `swg` | Mengirim foto atau video ke status WhatsApp bot, menyebut grup ini, dan hanya membagikannya ke anggota grup. |
 | `brat` | Membuat gambar atau animasi brat: teks hitam di latar putih, rata kiri-kanan. |
 | `play` | Mencari lagu atau video di YouTube dan mengirim hasilnya sebagai audio atau video. |
 | `dl` | Mendeteksi platform dari tautan dan mengunduh medianya. |
