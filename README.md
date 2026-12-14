@@ -118,6 +118,8 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 | `pinjam` | Mengajukan pinjaman virtual atau membayar sebagian pinjaman. |
 | `lunas` | Melunasi seluruh pinjaman aktif. |
 
+Jawaban Wordle diambil dari `kata_wordle_indonesia.txt` di folder bot, satu kata lima huruf per baris. Daftar dibaca sekali saat ronde pertama dimulai lalu disimpan di memori; mulai ulang bot setelah mengubah file. Jika file tidak ada, bot memakai daftar bawaan.
+
 ### Moderasi dan pengelolaan bot
 
 | Command | Fungsi dan akses |

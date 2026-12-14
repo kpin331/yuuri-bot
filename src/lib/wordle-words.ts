@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
 const WORDS = `
 acara acuan afdol agama abadi agung ajang akhir akrab aktor alami alarm album alibi altar amati ambil ampun aneka angin angka antre anyam apung arena aroma asbak aspek
 badan bagan bagai bahas bahan bakar bakat balik balut barat basah basmi batik batin bayar bebas beban bekal bekas belah belas belut benak benar benih berat beres besok betah betis beton biasa bibir biner bocah bodoh botak bubur bukti bulat bulan buluh bunuh buram buruk busuk butuh
@@ -26,9 +29,46 @@ yakin yakni yatim zakat zaman zikir zimat zombi
 
 export const WORDLE_WORDS: readonly string[] = [...new Set(WORDS.filter((word) => /^[a-z]{5}$/.test(word)))];
 export const WORDLE_WORD_SET = new Set(WORDLE_WORDS);
+export const WORDLE_ANSWERS_FILE = "kata_wordle_indonesia.txt";
 
-export function pickWordleWord(random: () => number = Math.random): string {
+// Reads a whole answer file once and keeps only usable words. Lines that are
+// blank, too short, too long, or duplicated are skipped.
+export function parseWordleWords(content: string): string[] {
+  const words = new Set<string>();
+  for (const line of content.split(/\r?\n/)) {
+    const word = line.trim().toLowerCase();
+    if (/^[a-z]{5}$/.test(word)) words.add(word);
+  }
+  return [...words];
+}
+
+export function loadWordleWords(
+  path: string = resolve(process.cwd(), WORDLE_ANSWERS_FILE),
+): string[] {
+  try {
+    return parseWordleWords(readFileSync(path, "utf8"));
+  } catch {
+    return [];
+  }
+}
+
+let cachedWords: readonly string[] | null = null;
+
+export function getWordleWords(): readonly string[] {
+  if (cachedWords) return cachedWords;
+  const words = loadWordleWords();
+  cachedWords = words.length > 0 ? words : WORDLE_WORDS;
+  return cachedWords;
+}
+
+export function pickWordleWord(
+  random: () => number = Math.random,
+  words: readonly string[] = getWordleWords(),
+): string {
+  const pool = words.length > 0 ? words : WORDLE_WORDS;
   const value = random();
-  const index = Math.floor(Math.min(Math.max(Number.isFinite(value) ? value : 0, 0), 0.999999999) * WORDLE_WORDS.length);
-  return WORDLE_WORDS[index]!;
+  const index = Math.floor(
+    Math.min(Math.max(Number.isFinite(value) ? value : 0, 0), 0.999999999) * pool.length,
+  );
+  return pool[index]!;
 }

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { closeDatabase, initDatabase } from "../src/lib/db.js";
 import {
@@ -8,6 +11,7 @@ import {
   scoreWordleGuess,
   WORDLE_MAX_GUESSES,
 } from "../src/lib/wordle.js";
+import { loadWordleWords, parseWordleWords } from "../src/lib/wordle-words.js";
 import {
   awardWordleWin,
   getWordleSession,
@@ -49,6 +53,40 @@ beforeEach(() => {
 
 afterEach(() => {
   closeDatabase();
+});
+
+describe("wordle answers", () => {
+  it("parses only five-letter lines and removes duplicates", () => {
+    assert.deepEqual(
+      parseWordleWords("\uFEFF rumah \nMAKAN\nbuku\nkucing\nrumah\r\n\n"),
+      ["rumah", "makan"],
+    );
+  });
+
+  it("loads answers from a file and returns nothing when it is missing", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "wordle-words-"));
+    try {
+      const path = join(dir, "answers.txt");
+      await writeFile(path, "rumah\nMAKAN\nbuku\nkucing\nsurgi\n");
+      assert.deepEqual(loadWordleWords(path), ["rumah", "makan", "surgi"]);
+      assert.deepEqual(loadWordleWords(join(dir, "missing.txt")), []);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reads the bundled answer file", () => {
+    const words = loadWordleWords();
+
+    assert.ok(words.length > 0);
+    assert.ok(words.every((word) => /^[a-z]{5}$/.test(word)));
+  });
+
+  it("picks from a provided list by index", () => {
+    assert.equal(pickWordleWord(() => 0, ["abcde", "fghij"]), "abcde");
+    assert.equal(pickWordleWord(() => 0.5, ["abcde", "fghij"]), "fghij");
+    assert.equal(pickWordleWord(() => 0.9999999, ["abcde", "fghij"]), "fghij");
+  });
 });
 
 describe("wordle scoring", () => {
