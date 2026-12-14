@@ -279,7 +279,7 @@ async function startGitCommit(context: ShellMessageContext): Promise<void> {
       return;
     }
     if (!current.status.trim()) {
-      await context.reply("bot belum di comit!");
+      await context.reply("bot sudah up to date");
       return;
     }
 
