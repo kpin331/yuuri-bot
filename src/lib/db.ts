@@ -250,6 +250,32 @@ export function initDatabase(path: string = getDbPath()): void {
       PRIMARY KEY(platform, user_id, day)
     );
 
+    CREATE TABLE IF NOT EXISTS ulartangga_sessions (
+      platform TEXT NOT NULL,
+      chat_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      player_pos INTEGER NOT NULL DEFAULT 0,
+      bot_pos INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY(platform, chat_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS ulartangga_stats (
+      platform TEXT NOT NULL,
+      chat_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      games INTEGER NOT NULL DEFAULT 0,
+      wins INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY(platform, chat_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS ulartangga_xp_claims (
+      platform TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      PRIMARY KEY(platform, user_id, day)
+    );
+
     CREATE TABLE IF NOT EXISTS sticker_catalog (
       platform TEXT NOT NULL CHECK(platform = 'whatsapp'),
       sticker_id TEXT NOT NULL,

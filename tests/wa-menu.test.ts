@@ -110,8 +110,11 @@ describe("whatsapp menu", () => {
     assert.ok(menu.includes(".tukar [jumlah Point 1-50]"));
     assert.ok(menu.includes(".bank [deposit|tarik jumlah]"));
     assert.ok(menu.includes(".quota — Lihat kuota dan paket isi ulang minimum, basic, max"));
-    assert.ok(menu.includes(".wordle (Alpha) - Tebak kata 5 huruf"));
+    assert.ok(menu.includes(".wordle - Tebak kata 5 huruf"));
+    assert.doesNotMatch(menu, /\.wordle .*Alpha/i);
     assert.doesNotMatch(menu, /\.wordle .*COMING SOON/i);
+    assert.ok(menu.includes(".ulartangga (Alpha) - Ular tangga lawan bot"));
+    assert.doesNotMatch(menu, /\.ulartangga .*COMING SOON/i);
     assert.ok(menu.includes(".tt — Unduh dari TikTok"));
     const financeStart = menu.indexOf("<💰 Keuangan virtual>");
     const financeEnd = menu.indexOf("<📥 Pengunduh>", financeStart);

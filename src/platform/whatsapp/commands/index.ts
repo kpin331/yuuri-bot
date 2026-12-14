@@ -28,6 +28,7 @@ import { purgeCommand } from "./purge.js";
 import { economyCommands } from "./economy.js";
 import { broadcastCommand } from "./broadcast.js";
 import { wordleCommand, wordleSurrenderCommand } from "./wordle.js";
+import { ulartanggaCommand } from "./ulartangga.js";
 import { rpgCommand } from "./rpg.js";
 import { stickerAddCommand, stickerRemoveCommand } from "./sticker-catalog.js";
 import { aiResetCommand } from "./ai-reset.js";
@@ -73,6 +74,7 @@ const ALL: WaCommand[] = [
   pixivCommand,
   wordleCommand,
   wordleSurrenderCommand,
+  ulartanggaCommand,
   rpgCommand,
   rollCommand,
   flipCommand,

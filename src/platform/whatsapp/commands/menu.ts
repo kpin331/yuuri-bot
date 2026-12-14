@@ -50,9 +50,9 @@ function sections(): Section[] {
         { name: "tebakkata", label: `${p}tebakkata (COMING SOON)` },
         { name: "rpg", label: `${p}rpg - Petualangan taktis (beta)` },
         { name: "monopoly", label: `${p}monopoly (COMING SOON)` },
-        { name: "wordle", label: `${p}wordle (Alpha) - Tebak kata 5 huruf` },
+        { name: "wordle", label: `${p}wordle - Tebak kata 5 huruf` },
         { name: "nyerah", label: `${p}nyerah - Menyerah dan lihat jawaban Wordle` },
-        { name: "ulartangga", label: `${p}ulartangga (COMING SOON)` },
+        { name: "ulartangga", label: `${p}ulartangga (Alpha) - Ular tangga lawan bot (alias ${p}ular)` },
       ],
     },
     {

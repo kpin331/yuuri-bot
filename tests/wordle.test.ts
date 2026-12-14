@@ -142,12 +142,13 @@ describe("whatsapp wordle command", () => {
     assert.doesNotMatch(sent[0] ?? "", /kamus/i);
   });
 
-  it("starts a round with the Alpha notice", async () => {
+  it("starts a round without the Alpha notice", async () => {
     const { message, sent } = makeMessage(".wordle");
 
     await wordleCommand.run({ message, args: "", role: "member" });
 
-    assert.match(sent[0] ?? "", /Wordle \(Alpha\) dimulai/);
+    assert.match(sent[0] ?? "", /Wordle dimulai\./);
+    assert.doesNotMatch(sent[0] ?? "", /Alpha/);
     assert.notEqual(getWordleSession("whatsapp", message.chatId, message.userId), null);
   });
 
