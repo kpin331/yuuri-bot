@@ -35,7 +35,7 @@ export const burikCommand: WaCommand = {
         } else {
           await burikVideo(input, output);
           const result = await readFile(output);
-          await sendVideo(reply, result, `Video burik 176×144 (${formatBytes(result.length)}).`, fileName);
+          await sendVideo(reply, result, `Video burik 640×480 8 fps (${formatBytes(result.length)}).`, fileName);
         }
       } catch (error) {
         if (isMediaSendTimeout(error)) return false;

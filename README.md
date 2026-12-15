@@ -76,7 +76,7 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 | `smeme` | Menambahkan teks atas atau bawah pada gambar atau stiker. |
 | `toimg` | Mengubah stiker menjadi gambar PNG. |
 | `.tovid` | Mengubah stiker menjadi MP4, termasuk suara jika tersedia. |
-| `burik` | Mengompres foto menjadi JPEG 176 px atau video menjadi MP4 176×144 pada 10 fps. |
+| `burik` | Mengompres foto menjadi JPEG 176 px atau video menjadi MP4 640x480 8 fps dengan bitrate rendah. |
 | `swg` | Mengirim foto atau video ke status WhatsApp bot, menyebut grup ini, dan hanya membagikannya ke anggota grup. |
 | `brat` | Membuat gambar atau animasi brat: teks hitam di latar putih, rata kiri-kanan. |
 | `play` | Mencari lagu atau video di YouTube dan mengirim hasilnya sebagai audio atau video. |

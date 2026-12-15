@@ -77,7 +77,7 @@ function sections(): Section[] {
       items: [
         { name: "play", label: `${p}play — Cari di YouTube lalu kirim audio atau video` },
         { name: "brat", label: `${p}brat <teks> — Buat gambar atau animasi brat` },
-        { name: "burik", label: `${p}burik (JPEG 176 px atau MP4 176×144)` },
+        { name: "burik", label: `${p}burik (JPEG 176 px atau MP4 640×480 8 fps)` },
         { name: "swg", label: `${p}swg <keterangan> - Kirim foto atau video ke status dan sebut grup ini` },
         { name: "qr", label: `${p}qr — Buat QR atau baca QR dari gambar` },
       ],

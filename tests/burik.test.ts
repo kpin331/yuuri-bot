@@ -27,16 +27,32 @@ describe("burik ffmpeg settings", () => {
     assert.equal(args.at(-1), "out.jpg");
   });
 
-  it("keeps the low bitrate and QCIF frame size in a fast-start MP4", () => {
+  it("keeps the low bitrate and cursed recipe in a fast-start MP4", () => {
     const args = burikVideoArgs("in.mp4", "out.mp4");
 
-    assert.equal(valueAfter(args, "-b:v"), "64k");
-    assert.equal(valueAfter(args, "-movflags"), "+faststart");
-    assert.equal(valueAfter(args, "-f"), "mp4");
+    assert.equal(valueAfter(args, "-b:v"), "15k");
+    assert.equal(valueAfter(args, "-maxrate"), "15k");
+    assert.equal(valueAfter(args, "-bufsize"), "15k");
+    assert.equal(valueAfter(args, "-g"), "300");
+    assert.equal(valueAfter(args, "-bf"), "0");
+    assert.equal(valueAfter(args, "-preset"), "ultrafast");
+    assert.equal(valueAfter(args, "-profile:v"), "baseline");
+    assert.equal(valueAfter(args, "-x264-params"), "aq-mode=0:deblock=-6,-6");
+    assert.equal(valueAfter(args, "-pix_fmt"), "yuv420p");
     assert.equal(
       valueAfter(args, "-vf"),
-      "scale=176:144:force_original_aspect_ratio=decrease:flags=area,pad=176:144:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=10",
+      "scale=96:72:flags=bilinear,fps=8,eq=contrast=1.5:saturation=1.8,noise=alls=30:allf=t,scale=640:480:flags=neighbor",
     );
+    assert.equal(
+      valueAfter(args, "-af"),
+      "highpass=f=400,lowpass=f=2800,acrusher=bits=4:mix=0.8:samples=10,volume=2",
+    );
+    assert.equal(valueAfter(args, "-ar"), "8000");
+    assert.equal(valueAfter(args, "-ac"), "1");
+    assert.equal(valueAfter(args, "-c:a"), "aac");
+    assert.equal(valueAfter(args, "-b:a"), "8k");
+    assert.equal(valueAfter(args, "-movflags"), "+faststart");
+    assert.equal(valueAfter(args, "-f"), "mp4");
     assert.equal(args.at(-1), "out.mp4");
   });
 });
@@ -57,7 +73,7 @@ for (const hasAudio of [true, false]) {
 
       const probe = await exec(TOOLS.ffprobe, [
         "-v", "error", "-count_frames", "-show_entries",
-        "format_tags=major_brand:stream=codec_name,profile,pix_fmt,width,height,r_frame_rate,nb_read_frames",
+        "format_tags=major_brand:stream=codec_name,profile,pix_fmt,width,height,r_frame_rate,nb_read_frames,sample_rate,channels",
         "-of", "json", output,
       ]);
       assert.equal(probe.code, 0, probe.stderr);
@@ -66,9 +82,12 @@ for (const hasAudio of [true, false]) {
       assert.equal(video.codec_name, "h264");
       assert.match(video.profile, /Baseline/);
       assert.equal(video.pix_fmt, "yuv420p");
-      assert.deepEqual([video.width, video.height, video.r_frame_rate], [176, 144, "10/1"]);
-      assert.equal(Number(video.nb_read_frames), 10);
+      assert.deepEqual([video.width, video.height, video.r_frame_rate], [640, 480, "8/1"]);
+      assert.equal(Number(video.nb_read_frames), 8);
       assert.equal(audio?.codec_name, hasAudio ? "aac" : undefined);
+      if (hasAudio) {
+        assert.deepEqual([audio.sample_rate, audio.channels], ["8000", 1]);
+      }
     } finally {
       await removeDir(dir);
     }
