@@ -13,6 +13,7 @@ import { installSoundStickerDecoder } from "./sound-sticker.js";
 import { extractIncoming } from "./message.js";
 import { logger, installSessionLogRedaction } from "./logger.js";
 import type { IncomingMessage } from "./types.js";
+import { createMessageDeduper, shouldHandleUpsert } from "./upsert.js";
 
 export interface ConnectionOptions {
   onIncoming: (message: IncomingMessage) => Promise<void>;
@@ -24,10 +25,8 @@ export interface WhatsAppConnection {
   close: () => Promise<void>;
 }
 
-// Opens the WhatsApp socket and keeps it alive. On a dropped connection it
-// reconnects automatically; on an explicit logout it stops and asks the user to
-// clear the session folder. Login can be either a QR code in the terminal or a
-// pairing code (when PAIRING_NUMBER is set).
+const RECONNECT_DELAY_MS = 5000;
+
 // Maps a disconnect status code to its DisconnectReason name for logging.
 function reasonName(statusCode: number | undefined): string {
   if (statusCode === undefined) return "unknown";
@@ -37,6 +36,10 @@ function reasonName(statusCode: number | undefined): string {
   return "unknown";
 }
 
+// Opens the WhatsApp socket and keeps it alive. On a dropped connection it
+// reconnects automatically; on an explicit logout it stops and asks the user to
+// clear the session folder. Login can be either a QR code in the terminal or a
+// pairing code (when PAIRING_NUMBER is set).
 export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection {
   installSessionLogRedaction();
   installSoundStickerDecoder();
@@ -44,17 +47,22 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
   let socket: WASocket | null = null;
   let stopped = false;
   let opening = false;
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  const rememberMessage = createMessageDeduper();
 
-  const handleStatus = (statusCode: number | undefined): void => {
-    if (stopped) return;
-    if (statusCode === DisconnectReason.loggedOut) {
-      console.error(
-        "WhatsApp telah keluar. Hapus folder sesi (WA_AUTH_DIR) lalu mulai ulang untuk masuk kembali.",
-      );
-      stopped = true;
-      return;
-    }
-    open();
+  const clearReconnectTimer = (): void => {
+    if (!reconnectTimer) return;
+    clearTimeout(reconnectTimer);
+    reconnectTimer = undefined;
+  };
+
+  const scheduleReconnect = (): void => {
+    if (stopped || reconnectTimer) return;
+    console.log("Mencoba menyambungkan kembali WhatsApp dalam 5 detik…");
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = undefined;
+      open();
+    }, RECONNECT_DELAY_MS);
   };
 
   const handleMessages = async (messages: IncomingMessage[]): Promise<void> => {
@@ -68,7 +76,11 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
   };
 
   const open = (): void => {
-    if (stopped || opening) return;
+    if (stopped) return;
+    if (opening) {
+      scheduleReconnect();
+      return;
+    }
     opening = true;
     if (runtimeOptions().log) {
       trackRuntimeTelemetry(lookupHost("web.whatsapp.com").then((dns) => {
@@ -94,16 +106,23 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
       sock.ev.on("creds.update", saveCreds);
 
       sock.ev.on("messages.upsert", ({ messages, type }) => {
-        if (type !== "notify") return;
+        if (socket !== sock) return;
         const incoming: IncomingMessage[] = [];
         for (const raw of messages) {
-          const message = extractIncoming(sock, raw);
-          if (message) incoming.push(message);
+          if (!shouldHandleUpsert(raw, type)) continue;
+          if (!rememberMessage(raw)) continue;
+          try {
+            const message = extractIncoming(sock, raw);
+            if (message) incoming.push(message);
+          } catch (error) {
+            console.error("Pesan WhatsApp gagal dibaca:", error);
+          }
         }
-        void handleMessages(incoming);
+        if (incoming.length > 0) void handleMessages(incoming);
       });
 
       sock.ev.on("connection.update", (update) => {
+        if (socket !== sock) return;
         if (update.qr && !pairingNumber) {
           console.log("Pindai kode QR ini melalui WhatsApp (Perangkat tertaut):");
           qrcode.generate(update.qr, { small: true }, (output) => {
@@ -112,6 +131,7 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
           writeLog("AUTH", "WhatsApp pairing QR displayed; payload omitted from log");
         }
         if (update.connection === "open") {
+          clearReconnectTimer();
           console.log("WhatsApp terhubung.");
           options.onOpen?.(sock);
         }
@@ -120,7 +140,16 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
             ?.output?.statusCode;
           const reason = reasonName(statusCode);
           console.log(`Koneksi WhatsApp terputus (status ${statusCode ?? "tidak diketahui"}: ${reason}).`);
-          handleStatus(statusCode);
+          socket = null;
+          if (statusCode === DisconnectReason.loggedOut) {
+            console.error(
+              "WhatsApp telah keluar. Hapus folder sesi (WA_AUTH_DIR) lalu mulai ulang untuk masuk kembali.",
+            );
+            stopped = true;
+            clearReconnectTimer();
+            return;
+          }
+          scheduleReconnect();
         }
       });
 
@@ -140,10 +169,7 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
     })()
       .catch((error) => {
         console.error("Koneksi WhatsApp gagal:", error);
-        if (!stopped) {
-          console.log("Mencoba menyambungkan kembali WhatsApp dalam 5 detik…");
-          setTimeout(open, 5000);
-        }
+        if (!stopped) scheduleReconnect();
       })
       .finally(() => {
         opening = false;
@@ -155,7 +181,10 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
   return {
     close: async (): Promise<void> => {
       stopped = true;
-      if (socket) await socket.end(undefined);
+      clearReconnectTimer();
+      const current = socket;
+      socket = null;
+      if (current) await current.end(undefined);
     },
   };
 }
