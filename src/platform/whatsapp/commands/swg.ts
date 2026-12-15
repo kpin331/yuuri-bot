@@ -40,11 +40,11 @@ export function statusAudience(
 }
 
 // WhatsApp swaps the literal "@<group JID>" token for the group chip, so the
-// token has to be inside the caption.
+// token has to be inside the caption. No text means no caption at all.
 export function statusCaption(args: string, groupJid: string): string {
   const text = args.trim();
-  const mention = `@${groupJid}`;
-  return text ? `${text}\n\n${mention}` : mention;
+  if (!text) return "";
+  return `${text}\n\n@${groupJid}`;
 }
 
 export async function postStatus(
@@ -79,9 +79,10 @@ export async function postStatus(
         groupMentions: [{ groupJid: message.chatId, groupSubject: metadata.subject || message.chatId }],
       };
       const caption = statusCaption(args, message.chatId);
+      const shared = { contextInfo, ...(caption ? { caption } : {}) };
       const content: AnyMessageContent = media.kind === "video"
-        ? { video: buffer, caption, contextInfo }
-        : { image: buffer, caption, contextInfo };
+        ? { video: buffer, ...shared }
+        : { image: buffer, ...shared };
 
       await withMediaTimeout(reply, message.sock.sendMessage(STATUS_JID, content, { statusJidList: audience }));
       await sendText(reply, "Status sudah dikirim ke anggota grup.");

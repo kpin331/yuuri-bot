@@ -10,6 +10,7 @@ tambah:
 - Command .nyerah untuk mengakhiri ronde Wordle dan melihat jawabannya.
 - Command .swg untuk mengirim foto atau video ke status bot dengan sebutan untuk grup ini.
 fix:
+- Status .swg tanpa keterangan tidak lagi menampilkan ID grup sebagai caption.
 - WhatsApp tidak macet setelah antrean pesan offline menumpuk; Baileys diperbarui dan pesan offline terbaru ikut diproses tanpa duplikat.
 - Kamus Wordle tidak lagi menolak kata lima huruf yang umum seperti rumah dan minum.
 - Batas kesempatan dan klaim XP harian Wordle mengikuti WORDLE_MAX_GUESSES dan TIMEZONE.

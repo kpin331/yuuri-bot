@@ -90,9 +90,10 @@ function reactionTexts(sent: Sent[]): string[] {
 }
 
 describe("whatsapp status helpers", () => {
-  it("puts the group mention token in the caption", () => {
+  it("puts the group mention token in the caption only when there is text", () => {
     assert.equal(statusCaption("halo", GROUP), `halo\n\n@${GROUP}`);
-    assert.equal(statusCaption("   ", GROUP), `@${GROUP}`);
+    assert.equal(statusCaption("", GROUP), "");
+    assert.equal(statusCaption("   ", GROUP), "");
   });
 
   it("prefers phone-number jids, dedupes, and drops the bot", () => {
@@ -143,7 +144,7 @@ describe("whatsapp .swg", () => {
     assert.ok(status, "expected a status send");
     assert.deepEqual(status.content.video, DOWNLOADED);
     assert.equal(status.content.image, undefined);
-    assert.equal(status.content.caption, `@${GROUP}`);
+    assert.equal(status.content.caption, undefined);
   });
 
   it("asks for a photo or video when the message has no media", async () => {
