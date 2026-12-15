@@ -90,10 +90,11 @@ function reactionTexts(sent: Sent[]): string[] {
 }
 
 describe("whatsapp status helpers", () => {
-  it("puts the group mention token in the caption only when there is text", () => {
-    assert.equal(statusCaption("halo", GROUP), `halo\n\n@${GROUP}`);
-    assert.equal(statusCaption("", GROUP), "");
-    assert.equal(statusCaption("   ", GROUP), "");
+  it("keeps the group JID out of the caption", () => {
+    assert.equal(statusCaption("halo"), "halo");
+    assert.equal(statusCaption("  halo  "), "halo");
+    assert.equal(statusCaption(""), "");
+    assert.equal(statusCaption("   "), "");
   });
 
   it("prefers phone-number jids, dedupes, and drops the bot", () => {
@@ -114,7 +115,7 @@ describe("whatsapp status helpers", () => {
 });
 
 describe("whatsapp .swg", () => {
-  it("posts an attached image to the group status with the group mention", async () => {
+  it("posts an attached image to the group status with the user caption", async () => {
     const sent: Sent[] = [];
 
     await postStatus(makeMessage(sent), "halo", download);
@@ -122,7 +123,7 @@ describe("whatsapp .swg", () => {
     const status = sent.find((item) => item.jid === STATUS_JID);
     assert.ok(status, "expected a status send");
     assert.deepEqual(status.content.image, DOWNLOADED);
-    assert.equal(status.content.caption, `halo\n\n@${GROUP}`);
+    assert.equal(status.content.caption, "halo");
     assert.deepEqual(status.content.contextInfo?.groupMentions, [
       { groupJid: GROUP, groupSubject: "Grup Uji" },
     ]);

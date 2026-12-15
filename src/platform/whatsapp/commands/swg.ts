@@ -39,12 +39,10 @@ export function statusAudience(
   return [...audience];
 }
 
-// WhatsApp swaps the literal "@<group JID>" token for the group chip, so the
-// token has to be inside the caption. No text means no caption at all.
-export function statusCaption(args: string, groupJid: string): string {
-  const text = args.trim();
-  if (!text) return "";
-  return `${text}\n\n@${groupJid}`;
+// Caption only carries the user's text. The group JID stays out of the caption
+// because status does not render it as a mention chip.
+export function statusCaption(args: string): string {
+  return args.trim();
 }
 
 export async function postStatus(
@@ -78,7 +76,7 @@ export async function postStatus(
       const contextInfo = {
         groupMentions: [{ groupJid: message.chatId, groupSubject: metadata.subject || message.chatId }],
       };
-      const caption = statusCaption(args, message.chatId);
+      const caption = statusCaption(args);
       const shared = { contextInfo, ...(caption ? { caption } : {}) };
       const content: AnyMessageContent = media.kind === "video"
         ? { video: buffer, ...shared }
