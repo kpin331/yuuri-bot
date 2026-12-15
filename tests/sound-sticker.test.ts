@@ -25,6 +25,11 @@ function chunks(webp: Buffer, name: string): Buffer[] {
 
 const metadata = { packId: "test", packName: "test", publisher: "test" };
 
+it("reads audio from the native sticker field before the decoder fallback", () => {
+  const audioMessage = { mimetype: "audio/ogg; codecs=opus", directPath: "/native-audio" };
+  assert.deepEqual(stickerAudio({ audioMessage }), audioMessage);
+});
+
 it("compresses high-detail footage to 1 MB at 15 fps", async () => {
   const dir = await mkdtemp(join(tmpdir(), "ss-fps-"));
   try {
@@ -142,6 +147,9 @@ it(`stretches ${size} to a square and keeps all ${seconds} seconds of animation 
     assert.equal(id, "sent");
     assert.deepEqual([...uploads.keys()].sort(), ["audio", "sticker"]);
     assert.equal(proto.Message.StickerMessage.encode({}).finish().length, 0);
+    const nativeSticker = structuredClone(quoted!.stickerMessage!);
+    assert.equal(nativeSticker.audioMessage?.directPath, "/audio");
+    assert.equal(stickerAudio(nativeSticker)?.directPath, "/audio");
     const mp4 = join(dir, "with-sound.mp4");
     const originalFetch = globalThis.fetch;
     let result: Buffer | undefined;
@@ -152,7 +160,8 @@ it(`stretches ${size} to a square and keeps all ${seconds} seconds of animation 
         return new Response(new Uint8Array(data));
       };
       const message = {
-        message: { key: { id: "cmd" } }, quoted: { key: { id: "sticker" }, message: quoted },
+        message: { key: { id: "cmd" } },
+        quoted: { key: { id: "sticker" }, message: { stickerMessage: nativeSticker } },
         chatId: "2@s.whatsapp.net", sock: {
           sendMessage: async (_jid: string, content: { video?: Buffer; text?: string }) => {
             if (content.text) throw new Error(content.text);

@@ -10,6 +10,7 @@ tambah:
 - Command .nyerah untuk mengakhiri ronde Wordle dan melihat jawabannya.
 - Command .swg untuk mengirim foto atau video ke status bot dengan sebutan untuk grup ini.
 fix:
+- .tovid kini mengambil audio dari stiker bersuara dan menggabungkannya ke video hasil konversi.
 - Caption status .swg kini hanya berisi keterangan dari pengguna, tanpa ID grup.
 - WhatsApp tidak macet setelah antrean pesan offline menumpuk; Baileys diperbarui dan pesan offline terbaru ikut diproses tanpa duplikat.
 - Kamus Wordle tidak lagi menolak kata lima huruf yang umum seperti rumah dan minum.

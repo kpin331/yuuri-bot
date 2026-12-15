@@ -45,6 +45,7 @@ export function installSoundStickerDecoder(): void {
 }
 
 export function stickerAudio(sticker: proto.Message.IStickerMessage): proto.Message.IAudioMessage | undefined {
+  if (sticker.audioMessage) return sticker.audioMessage;
   const bytes = audioBySticker.get(sticker);
   return bytes && proto.Message.AudioMessage.decode(bytes);
 }
