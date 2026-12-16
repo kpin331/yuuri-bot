@@ -7,6 +7,8 @@ import { playCasino, validateCasino, rollCasinoWin, type CasinoGame } from "../s
 import { getCasinoWinChance, setCasinoWinChance } from "../src/lib/casino-settings.js";
 import { checkRateLimit, resetRateLimits } from "../src/core/access.js";
 import { formatCommandHelp } from "../src/lib/command-help.js";
+import { handleIncoming } from "../src/platform/whatsapp/router.js";
+import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
 
 describe("virtual casino and points", () => {
   beforeEach(() => { closeDatabase(); initDatabase(":memory:"); resetRateLimits(); });
@@ -15,6 +17,43 @@ describe("virtual casino and points", () => {
   it("creates one shared virtual wallet with separate points", () => {
     assert.deepEqual(getWallet("user-1"), { balance: 100_000, points: 0, bankBalance: 0 });
     assert.equal(getWallet("user-1")?.balance, 100_000);
+  });
+
+  it("shows the wallet balance and points without the cash disclaimer", async () => {
+    const previousEveryone = process.env.EVERYONE;
+    process.env.EVERYONE = "true";
+    try {
+      const sent: Array<{ text?: string }> = [];
+      const sock = {
+        user: { id: "bot@s.whatsapp.net" },
+        profilePictureUrl: async () => undefined,
+        groupMetadata: async () => ({ participants: [] }),
+        sendMessage: async (_jid: string, content: { text?: string }) => {
+          sent.push(content);
+          return { key: { id: `sent-${sent.length}` } };
+        },
+      };
+      const message = {
+        sock,
+        chatId: "628900@s.whatsapp.net",
+        isGroup: false,
+        senderJid: "628900@s.whatsapp.net",
+        senderAlt: null,
+        userId: "628900",
+        phone: "628900",
+        name: "Tester",
+        text: ".wallet",
+        message: { key: { id: "wallet-1" } },
+        quoted: null,
+      } as unknown as IncomingMessage;
+
+      await handleIncoming(message);
+      assert.equal(sent[0]?.text, "💰 Saldo virtual: Rp100.000\n⭐ Point: 0");
+      assert.doesNotMatch(sent[0]?.text ?? "", /nilai uang nyata/);
+    } finally {
+      if (previousEveryone === undefined) delete process.env.EVERYONE;
+      else process.env.EVERYONE = previousEveryone;
+    }
   });
 
   it("awards exactly one point per newly reached level and survives repeats", async () => {

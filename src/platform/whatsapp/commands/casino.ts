@@ -25,7 +25,7 @@ export const casinoCommands: WaCommand[] = [
     run: async ({ message }) => {
       const wallet = getWallet(message.userId);
       await sendText(replyTo(message), wallet
-        ? `💰 Saldo virtual: Rp${wallet.balance.toLocaleString("id-ID")}\n⭐ Point: ${wallet.points}\nSaldo kasino tidak memiliki nilai uang nyata.`
+        ? `💰 Saldo virtual: Rp${wallet.balance.toLocaleString("id-ID")}\n⭐ Point: ${wallet.points}`
         : "Penyimpanan kasino belum siap.");
     },
   },
