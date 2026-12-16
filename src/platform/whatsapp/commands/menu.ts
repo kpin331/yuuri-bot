@@ -9,10 +9,10 @@ import { replyTo, sendImage, sendText, withProcessingReaction } from "../reply.j
 import type { Role } from "../../../core/access.js";
 import type { CommandContext, WaCommand } from "../types.js";
 import { greetingForTime } from "../../../lib/start-message.js";
+import { BOT_NAME, BOT_VERSION, REPOSITORY_URL } from "../../../lib/bot-info.js";
 
-const TITLE = "Yuuri Bot V1.2.0✨";
+const TITLE = `${BOT_NAME} V${BOT_VERSION}✨`;
 const SUBTITLE = "Daftar perintah yang tersedia";
-const REPOSITORY_URL = "https://github.com/kpin331/yuuri-bot";
 
 interface Item {
   name: string;
@@ -31,6 +31,7 @@ function sections(): Section[] {
       title: "📋 Umum",
       items: [
         { name: "menu", label: `${p}menu — Tampilkan menu ini` },
+        { name: "info", label: `${p}info — Info dan statistik bot` },
         { name: "daftar", label: `${p}daftar — Daftar nama, umur, dan gender` },
         { name: "owner", label: `${p}owner - Kirim kontak pemilik bot` },
         { name: "userinfo", label: `${p}userinfo — Tampilkan statistik dan kuota` },

@@ -168,6 +168,12 @@ export function initDatabase(path: string = getDbPath()): void {
       updated_at   INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS wa_groups (
+      group_id   TEXT PRIMARY KEY,
+      first_seen INTEGER NOT NULL,
+      last_seen  INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS wa_activity (
       user_id   TEXT NOT NULL,
       day       TEXT NOT NULL,
@@ -319,6 +325,14 @@ export function initDatabase(path: string = getDbPath()): void {
   if (!quotaColumns.some((column) => column.name === "quota_bonus_permanent")) {
     database.exec("ALTER TABLE platform_quota ADD COLUMN quota_bonus_permanent INTEGER NOT NULL DEFAULT 0");
   }
+
+  database.exec(`
+    INSERT OR IGNORE INTO wa_groups (group_id, first_seen, last_seen)
+    SELECT chat_id, MIN(updated_at), MAX(updated_at)
+    FROM xp
+    WHERE platform = 'whatsapp' AND chat_id LIKE '%@g.us'
+    GROUP BY chat_id
+  `);
 
   db = database;
 }
@@ -834,6 +848,41 @@ export function listWaUserIds(): string[] {
   if (!db) return [];
   return db.prepare("SELECT user_id FROM wa_users ORDER BY user_id")
     .all().map((row) => String(row.user_id));
+}
+
+export const WA_ACTIVE_WINDOW_DAYS = 30;
+
+export interface WaBotStats {
+  activeUsers: number;
+  totalGroups: number;
+  totalCommandUses: number;
+}
+
+export function recordWaGroup(groupId: string, at: number = Date.now()): void {
+  if (!db) return;
+  const group = groupId.trim();
+  if (!group.endsWith("@g.us")) return;
+  db.prepare(
+    `INSERT INTO wa_groups (group_id, first_seen, last_seen)
+     VALUES (?, ?, ?)
+     ON CONFLICT(group_id) DO UPDATE SET last_seen = excluded.last_seen`,
+  ).run(group, at, at);
+}
+
+export function getWaBotStats(
+  now: number = Date.now(),
+  activeDays: number = WA_ACTIVE_WINDOW_DAYS,
+): WaBotStats {
+  if (!db) return { activeUsers: 0, totalGroups: 0, totalCommandUses: 0 };
+  const cutoff = now - activeDays * 24 * 60 * 60 * 1000;
+  const active = db.prepare("SELECT COUNT(*) AS count FROM wa_users WHERE last_seen >= ?").get(cutoff);
+  const groups = db.prepare("SELECT COUNT(*) AS count FROM wa_groups").get();
+  const commands = db.prepare("SELECT COALESCE(SUM(uses), 0) AS total FROM wa_command_activity").get();
+  return {
+    activeUsers: Number(active?.count ?? 0),
+    totalGroups: Number(groups?.count ?? 0),
+    totalCommandUses: Number(commands?.total ?? 0),
+  };
 }
 
 export function getWaStats(userId: string): WaUserStats | null {

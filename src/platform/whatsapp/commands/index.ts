@@ -5,6 +5,7 @@ import { groupinfoCommand, neopingCommand, pingCommand } from "./admin.js";
 import { bratCommand } from "./brat.js";
 import { burikCommand } from "./burik.js";
 import { commandHelpCommand } from "./help.js";
+import { createInfoCommand } from "./info.js";
 import { daftarCommand } from "./daftar.js";
 import { downloadCommands } from "./download.js";
 import { menuCommand, picHeaderCommand } from "./menu.js";
@@ -45,6 +46,7 @@ import { base64Command, hashCommand, timeCommand, uuidCommand } from "./text-too
 // so the shared enable/disable state applies to both platforms.
 const ALL: WaCommand[] = [
   menuCommand,
+  createInfoCommand(() => ALL.length),
   ownerCommand,
   daftarCommand,
   aiAskCommand,

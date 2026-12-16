@@ -60,6 +60,7 @@ Anggota dapat mendaftar dengan `.daftar`. Bot menanyakan gender (`1. Pria`, `2. 
 | Command | Fungsi |
 | --- | --- |
 | `menu`, alias `help` | Menampilkan menu. Pesan `help` juga bisa dikirim tanpa awalan. |
+| `info` | Menampilkan tentang bot, tautan GitHub, pengguna aktif 30 hari terakhir, total grup, total command dipakai, dan total command di bot. |
 | `daftar` | Mendaftarkan nama, umur, dan gender lewat percakapan bertahap. |
 | `owner` | Mengirim kontak WhatsApp pemilik bot dari `OWNER_NUMBER` dan `OWNER_NUMBERS`, ditambah K'pin sebagai pemilik asli Yuuri Bot beserta foto profilnya. |
 | `jarvis` | Kirim kata ini tanpa awalan untuk mendapat sapaan dan menu. |

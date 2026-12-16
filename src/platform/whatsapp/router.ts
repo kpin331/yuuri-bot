@@ -15,6 +15,7 @@ import {
   isWaBanned,
   isWaRegistered,
   recordWaAliases,
+  recordWaGroup,
   recordWaIncoming,
   resolveWaUserId,
 } from "../../lib/db.js";
@@ -213,6 +214,7 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
     `platform=whatsapp message_id=${message.message?.key?.id ?? "unknown"} sender=${sender} sender_ip=not_exposed_by_platform chat_id=${message.chatId}${message.isGroup ? ` group_id=${message.chatId}` : ""} chat_type=${message.isGroup ? "group" : "private"} command=${commandName}`,
   );
   recordIdentity(message);
+  if (message.isGroup) recordWaGroup(message.chatId);
   const hasSticker = Boolean(normalizeMessageContent(message.message.message)?.stickerMessage);
   const hasImage = Boolean(normalizeMessageContent(message.message.message)?.imageMessage);
 

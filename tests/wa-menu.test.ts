@@ -56,6 +56,7 @@ describe("whatsapp menu", () => {
 
     assert.ok(normal.includes(".inv, alias .investasi — Investasi virtual (COMING SOON)"));
     assert.ok(normal.includes(".trading — Trading virtual (COMING SOON)"));
+    assert.ok(normal.includes(".info — Info dan statistik bot"));
     assert.ok(normal.includes(".daftar — Daftar nama, umur, dan gender"));
     assert.ok(
       normal.includes(".gelbooru <tag,comma,separated> <aman|moderate|explicit>"),
@@ -73,6 +74,7 @@ describe("whatsapp menu", () => {
     assert.equal(findCommand("investasi"), undefined);
     assert.equal(findCommand("trading"), undefined);
     assert.ok(findCommand("daftar"));
+    assert.ok(findCommand("info"));
     assert.ok(findCommand("gelbooru"));
     assert.ok(findCommand("danbooru"));
     assert.equal(findCommand("nsfw")?.ownerOnly, true);
