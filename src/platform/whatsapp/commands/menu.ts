@@ -31,6 +31,7 @@ function sections(): Section[] {
       title: "📋 Umum",
       items: [
         { name: "menu", label: `${p}menu — Tampilkan menu ini` },
+        { name: "daftar", label: `${p}daftar — Daftar nama, umur, dan gender` },
         { name: "owner", label: `${p}owner - Kirim kontak pemilik bot` },
         { name: "userinfo", label: `${p}userinfo — Tampilkan statistik dan kuota` },
         { name: "d", label: `${p}d — Hapus pesan yang dibalas` },
@@ -112,6 +113,8 @@ function sections(): Section[] {
         { name: "tf", label: `${p}tf <target> <jumlah> - Transfer saldo wallet` },
         { name: "pinjam", label: `${p}pinjam <jumlah> - Pinjaman virtual, bunga 10%` },
         { name: "lunas", label: `${p}lunas - Lunasi semua pinjaman aktif` },
+        { name: "inv", label: `${p}inv, alias ${p}investasi — Investasi virtual (COMING SOON)` },
+        { name: "trading", label: `${p}trading — Trading virtual (COMING SOON)` },
       ],
     },
     {
@@ -128,7 +131,9 @@ function sections(): Section[] {
       title: "🖼️ Pencarian Gambar",
       items: [
         { name: "pin", label: `${p}pin — Gambar Pinterest teratas (kata kunci atau tautan)` },
-        { name: "pixiv", label: `${p}pixiv — Ilustrasi Pixiv; !pixiv nsfw true|false (pemilik)` },
+        { name: "gelbooru", label: `${p}gelbooru <tag,comma,separated> <aman|moderate|explicit>` },
+        { name: "danbooru", label: `${p}danbooru <tag,comma,separated> <aman|moderate|explicit>` },
+        { name: "pixiv", label: `${p}pixiv — Ilustrasi Pixiv; NSFW mengikuti pengaturan global $nsfw` },
       ],
     },
     {
@@ -150,6 +155,7 @@ function ownerItems(p: string): Item[] {
     { name: "add-personality", label: `$add-personality <nama> | <instruksi> - Simpan persona dari teks atau file .md (pemilik)` },
     { name: "switch-personality", label: `$switch-personality <nama> - Aktifkan persona dan reset riwayat AI (pemilik)` },
     { name: "addmoney", label: `$addmoney <target> <jumlah> - Tambah saldo wallet (pemilik)` },
+    { name: "nsfw", label: "$nsfw on|off|true|false - Atur mode NSFW global (pemilik)" },
     { name: "picheader", label: `${p}picheader — Kirim atau balas foto untuk mengganti gambar menu (pemilik)` },
     { name: "ts-test", label: "$ts-test - Jalankan semua tes, kirim output dan durasinya (khusus pemilik)" },
     { name: "sys", label: "$sys — Tampilkan info sistem (khusus pemilik)" },

@@ -50,6 +50,34 @@ afterEach(() => {
 });
 
 describe("whatsapp menu", () => {
+  it("shows coming-soon finance entries and the new daftar, booru, and nsfw entries", () => {
+    const normal = buildMenu("teman", "member");
+    const owner = buildMenu("teman", "owner", true);
+
+    assert.ok(normal.includes(".inv, alias .investasi — Investasi virtual (COMING SOON)"));
+    assert.ok(normal.includes(".trading — Trading virtual (COMING SOON)"));
+    assert.ok(normal.includes(".daftar — Daftar nama, umur, dan gender"));
+    assert.ok(
+      normal.includes(".gelbooru <tag,comma,separated> <aman|moderate|explicit>"),
+    );
+    assert.ok(
+      normal.includes(".danbooru <tag,comma,separated> <aman|moderate|explicit>"),
+    );
+    assert.ok(
+      normal.includes(".pixiv — Ilustrasi Pixiv; NSFW mengikuti pengaturan global $nsfw"),
+    );
+    assert.equal(normal.includes("- $nsfw on|off|true|false"), false);
+    assert.ok(owner.includes("- $nsfw on|off|true|false - Atur mode NSFW global (pemilik)"));
+
+    assert.equal(findCommand("inv"), undefined);
+    assert.equal(findCommand("investasi"), undefined);
+    assert.equal(findCommand("trading"), undefined);
+    assert.ok(findCommand("daftar"));
+    assert.ok(findCommand("gelbooru"));
+    assert.ok(findCommand("danbooru"));
+    assert.equal(findCommand("nsfw")?.ownerOnly, true);
+  });
+
   it("uses the owner's saved header before requesting a profile photo", async () => {
     initDatabase(":memory:");
     try {

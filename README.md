@@ -51,6 +51,8 @@ Gunakan awalan `.` untuk command di tabel, misalnya `.menu`. Awalan ini bisa diu
 
 Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris itu memakai nomor DANA/GoPay dari `OWNER_NUMBER` dan `OWNER_NUMBERS`; isi `BOT_DONATION` untuk mengganti teksnya. Menu juga menampilkan tautan repositori bot.
 
+Anggota dapat mendaftar dengan `.daftar`. Bot menanyakan gender (`1. Pria`, `2. Wanita`, `3. Custom`), meminta gender khusus jika memilih Custom, lalu meminta umur. Data tersimpan di basis data bot. Jika `REGISTER_ONLY=true`, anggota yang belum mendaftar akan mendapat pesan untuk menjalankan `.daftar` sebelum memakai fitur lain. Pemilik, admin, dan admin grup tetap dapat memakai fitur tanpa mendaftar.
+
 ## Daftar command dan fungsinya
 
 ### Menu, pengguna, dan grup
@@ -58,6 +60,7 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 | Command | Fungsi |
 | --- | --- |
 | `menu`, alias `help` | Menampilkan menu. Pesan `help` juga bisa dikirim tanpa awalan. |
+| `daftar` | Mendaftarkan nama, umur, dan gender lewat percakapan bertahap. |
 | `owner` | Mengirim kontak WhatsApp pemilik bot dari `OWNER_NUMBER` dan `OWNER_NUMBERS`, ditambah K'pin sebagai pemilik asli Yuuri Bot beserta foto profilnya. |
 | `jarvis` | Kirim kata ini tanpa awalan untuk mendapat sapaan dan menu. |
 | `.cara-pakai` | Menampilkan petunjuk command tertentu. WhatsApp juga menerima `.cara_pakai`. |
@@ -83,9 +86,13 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 | `dl` | Mendeteksi platform dari tautan dan mengunduh medianya. |
 | `ig`, `x`, `fb`, `tt` | Mengunduh media dari Instagram, X, Facebook, dan TikTok sesuai nama command. |
 | `pin` | Mencari hingga empat gambar Pinterest dari kata kunci atau tautan, lalu menyaring hasil AI. |
+| `gelbooru` | Mencari hingga empat gambar diam Gelbooru. Format: `.gelbooru <tag,comma,separated> <aman\|moderate\|explicit>`. |
+| `danbooru` | Mencari hingga empat gambar diam Danbooru. Format: `.danbooru <tag,comma,separated> <aman\|moderate\|explicit>`. |
 | `pixiv` | Mencari ilustrasi Pixiv non-AI, dengan penyaringan hasil AI. |
 
-`pin` dan `pixiv` memakai metadata gambar dan pemeriksaan vision, bukan tag saja. Pixiv juga memakai flag AI resmi. Gemini dicoba lebih dulu, lalu Nemotron lewat `OPENROUTER_API`. Matikan penyaringan dengan `AI_IMAGE_FILTER=off`.
+`pin`, `pixiv`, `gelbooru`, dan `danbooru` memakai metadata gambar dan pemeriksaan vision, bukan tag saja. Pixiv juga memakai flag AI resmi. Gemini dicoba lebih dulu, lalu Nemotron lewat `OPENROUTER_API`. Matikan penyaringan dengan `AI_IMAGE_FILTER=off`. Rincian penyaringan hanya ditulis ke log, bukan ke chat.
+
+`gelbooru` dan `danbooru` hanya mengambil gambar diam (JPG, PNG, atau WebP), maksimal empat gambar per album, dan memakai rating aman secara bawaan. Rating `moderate` atau `explicit` hanya diizinkan saat mode NSFW global aktif. Tag rating yang dikirim ke API adalah `rating:general`, `rating:questionable`, atau `rating:explicit` untuk Gelbooru, serta `rating:g`, `rating:q`, atau `rating:e` untuk Danbooru. Isi `GELBOORU_API_KEY` dan `GELBOORU_USER_ID` untuk Gelbooru. Isi `DANBOORU_USERNAME` dan `DANBOORU_API_KEY` untuk Danbooru; keduanya dipakai sebagai Basic Auth jika lengkap.
 
 ### Alat bantu
 
@@ -118,6 +125,8 @@ Menu WhatsApp menampilkan baris donasi di bawah nama bot. Secara bawaan baris it
 | `tf`, alias `transfer` | Mengirim saldo dompet ke pengguna lain. |
 | `pinjam` | Mengajukan pinjaman virtual atau membayar sebagian pinjaman. |
 | `lunas` | Melunasi seluruh pinjaman aktif. |
+| `inv`, alias `investasi` | Investasi virtual (COMING SOON). |
+| `trading` | Trading virtual (COMING SOON). |
 
 Jawaban Wordle diambil dari `kata_wordle_indonesia.txt` di folder bot, satu kata lima huruf per baris. Daftar dibaca sekali saat ronde pertama dimulai lalu disimpan di memori; mulai ulang bot setelah mengubah file. Jika file tidak ada, bot memakai daftar bawaan.
 
@@ -144,6 +153,7 @@ Command berikut khusus pemilik.
 | `$add-personality`, `$switch-personality` | Menyimpan persona AI atau mengaktifkan persona lain. Pergantian persona mereset riwayat AI semua chat. |
 | `$sys` | Menampilkan informasi sistem host bot. |
 | `.chance` | Mengatur peluang menang semua permainan kasino virtual dari 0 sampai 100 persen. Khusus pemilik. |
+| `$nsfw on\|off\|true\|false` | Mengatur mode NSFW global untuk `.pixiv`, `.gelbooru`, dan `.danbooru`. Bawaan nonaktif sehingga hanya rating aman yang diizinkan. Tersimpan di `bot_settings` dan khusus pemilik. |
 | `$purge` | Menghapus file media dari folder penyimpanan media bot. |
 | `$SHELL` | Mengelola jeda bot (`-E pause`, `-E resume`), sisa kuota (`-E SetQuota`), dan pengiriman foto dari `secrets` setelah verifikasi PIN di chat pribadi (`-E secret`). |
 | `POWERSHELL:` | Menjalankan perintah di sesi PowerShell baru pada host Windows. |

@@ -1,34 +1,22 @@
 import { getCommandPrefix, getPixivRefreshToken, isAiImageFilterEnabled } from "../../../lib/config.js";
 import { formatInfo } from "../../../lib/info.js";
 import { classifyAiImageWithCache, detectAiImageMetadata, sniffImageMime } from "../../../lib/ai-image.js";
+import { isNsfwEnabled } from "../../../lib/nsfw-setting.js";
 import { downloadIllust, searchIllusts, type PixivIllust } from "../../../lib/pixiv.js";
+import { writeLog } from "../../../lib/runtime.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
 import { isMediaSendTimeout, replyTo, sendImage, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
-import { isPixivNsfwEnabled, isPixivSettingInput, pixivSettingReply } from "../../../lib/pixiv-settings.js";
 
 export const pixivCommand: WaCommand = {
   name: "pixiv",
   ownerOnly: false,
-  run: async ({ message, args, role }) => {
+  run: async ({ message, args }) => {
     const reply = replyTo(message);
-    const raw = args.trim();
+    const query = args.trim();
 
-    if (isPixivSettingInput(raw)) {
-      if (role !== "owner") {
-        await sendText(reply, "Pengaturan pixiv hanya untuk pemilik bot.");
-        return;
-      }
-      const settingReply = pixivSettingReply(raw);
-      if (settingReply !== null) {
-        await sendText(reply, settingReply);
-        return;
-      }
-    }
-
-    const query = raw;
     if (!query) {
-      await sendText(reply, `Cara pakai: ${getCommandPrefix()}pixiv <kata kunci> atau !pixiv nsfw true|false`);
+      await sendText(reply, `Cara pakai: ${getCommandPrefix()}pixiv <kata kunci>`);
       return;
     }
 
@@ -45,26 +33,30 @@ export const pixivCommand: WaCommand = {
         const illusts = await searchIllusts(
           refreshToken,
           query,
-          isPixivNsfwEnabled(),
+          isNsfwEnabled(),
           filterEnabled ? 6 : 1,
           filterEnabled,
         );
         if (illusts.length === 0) {
-          await sendText(reply, filterEnabled
-            ? "Ilustrasi Pixiv non-AI tidak ditemukan untuk kata kunci tersebut."
-            : "Ilustrasi Pixiv tidak ditemukan untuk kata kunci tersebut.");
+          writeLog(
+            "AI_FILTER",
+            `source=pixiv enabled=${filterEnabled} query="${query}" candidates=0 kept=0 rejected_metadata=0 rejected_vision=0 degraded=false`,
+          );
+          await sendText(reply, "Ilustrasi Pixiv tidak ditemukan untuk kata kunci tersebut.");
           return false;
         }
 
+        const candidates = illusts.slice(0, filterEnabled ? 3 : 1);
         let chosen: PixivIllust | null = null;
         let buffer: Buffer | null = null;
         let degraded = false;
-        let rejected = 0;
+        let rejectedMetadata = 0;
+        let rejectedVision = 0;
         let downloadError: unknown = null;
 
-        for (const illust of illusts.slice(0, filterEnabled ? 3 : 1)) {
+        for (const illust of candidates) {
           if (filterEnabled && illust.aiType === 2) {
-            rejected += 1;
+            rejectedMetadata += 1;
             continue;
           }
 
@@ -78,7 +70,7 @@ export const pixivCommand: WaCommand = {
 
             const metadata = detectAiImageMetadata(downloaded);
             if (metadata.flagged) {
-              rejected += 1;
+              rejectedMetadata += 1;
               continue;
             }
 
@@ -94,7 +86,7 @@ export const pixivCommand: WaCommand = {
               break;
             }
             if (classification.verdict === "ai") {
-              rejected += 1;
+              rejectedVision += 1;
               continue;
             }
 
@@ -106,9 +98,14 @@ export const pixivCommand: WaCommand = {
           }
         }
 
+        writeLog(
+          "AI_FILTER",
+          `source=pixiv enabled=${filterEnabled} query="${query}" candidates=${candidates.length} kept=${chosen && buffer ? 1 : 0} rejected_metadata=${rejectedMetadata} rejected_vision=${rejectedVision} degraded=${degraded}`,
+        );
+
         if (!chosen || !buffer) {
-          if (rejected > 0) {
-            await sendText(reply, "Semua kandidat Pixiv yang berhasil diperiksa terdeteksi sebagai hasil AI. Coba kata kunci lain.");
+          if (rejectedMetadata + rejectedVision > 0) {
+            await sendText(reply, "Ilustrasi Pixiv tidak ditemukan untuk kata kunci tersebut.");
             return false;
           }
           throw downloadError instanceof Error ? downloadError : new Error("Gambar Pixiv gagal diunduh.");
@@ -124,9 +121,6 @@ export const pixivCommand: WaCommand = {
         });
 
         await sendImage(reply, buffer, caption ? htmlToWhatsApp(caption) : undefined);
-        if (degraded) {
-          await sendText(reply, "Catatan: pemeriksaan AI sedang tidak tersedia. Gambar dikirim setelah penyaringan metadata dan flag AI Pixiv.");
-        }
       } catch (error) {
         if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);

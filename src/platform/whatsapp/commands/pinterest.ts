@@ -2,6 +2,7 @@ import { getCommandPrefix, isAiImageFilterEnabled } from "../../../lib/config.js
 import { filterAiImageCandidates, sniffImageMime } from "../../../lib/ai-image.js";
 import { formatPinterestInfo, parseInfo } from "../../../lib/info.js";
 import { bestImageUrl, buildSearchUrl, downloadPin, searchPins, topPins } from "../../../lib/pinterest.js";
+import { writeLog } from "../../../lib/runtime.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
 import { extractText } from "../message.js";
 import { isMediaSendTimeout, replyTo, sendImageAlbum, sendText, withProcessingReaction } from "../reply.js";
@@ -26,12 +27,14 @@ export const pinCommand: WaCommand = {
 
     await withProcessingReaction(message, async () => {
       const filterEnabled = isAiImageFilterEnabled();
-      await sendText(reply, filterEnabled
-        ? "Sedang mencari gambar Pinterest dan menyaring hasil AI…"
-        : "Sedang mencari 4 gambar teratas di Pinterest…");
+      await sendText(reply, "Sedang mencari gambar Pinterest…");
       try {
         const pins = topPins(await searchPins(buildSearchUrl(query)), filterEnabled ? 5 : 4);
         if (pins.length === 0) {
+          writeLog(
+            "AI_FILTER",
+            `source=pinterest enabled=${filterEnabled} query="${query}" candidates=0 kept=0 rejected_metadata=0 rejected_vision=0 degraded=false`,
+          );
           await sendText(reply, "Gambar Pinterest tidak ditemukan untuk kata kunci tersebut.");
           return false;
         }
@@ -41,7 +44,6 @@ export const pinCommand: WaCommand = {
         if (downloaded.length === 0) throw new Error("Gambar Pinterest teratas gagal diunduh.");
 
         let images = downloaded;
-        let degraded = false;
         if (filterEnabled) {
           const filtered = await filterAiImageCandidates(
             downloaded.map(({ pin, buffer }) => ({
@@ -53,15 +55,21 @@ export const pinCommand: WaCommand = {
             { limit: 4, concurrency: 2 },
           );
           images = filtered.kept.map((item) => item.value);
-          degraded = filtered.degraded;
+          writeLog(
+            "AI_FILTER",
+            `source=pinterest enabled=true query="${query}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=${filtered.rejectedMetadata} rejected_vision=${filtered.rejectedVision} degraded=${filtered.degraded}`,
+          );
 
           if (images.length === 0) {
-            if (filtered.rejectedMetadata + filtered.rejectedVision > 0) {
-              await sendText(reply, "Semua kandidat Pinterest yang berhasil diperiksa terdeteksi sebagai hasil AI. Coba kata kunci lain.");
-              return false;
-            }
-            throw new Error("Gambar Pinterest teratas gagal diunduh.");
+            await sendText(reply, "Gambar Pinterest tidak ditemukan untuk kata kunci tersebut.");
+            return false;
           }
+        } else {
+          images = downloaded.slice(0, 4);
+          writeLog(
+            "AI_FILTER",
+            `source=pinterest enabled=false query="${query}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=0 rejected_vision=0 degraded=false`,
+          );
         }
 
         const album = images.map(({ pin, buffer }, index) => {
@@ -78,10 +86,6 @@ export const pinCommand: WaCommand = {
           };
         });
         await sendImageAlbum(reply, album);
-
-        if (degraded) {
-          await sendText(reply, "Catatan: pemeriksaan AI sedang tidak tersedia. Gambar dikirim setelah penyaringan metadata.");
-        }
       } catch (error) {
         if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);

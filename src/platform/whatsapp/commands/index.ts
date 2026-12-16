@@ -5,10 +5,13 @@ import { groupinfoCommand, neopingCommand, pingCommand } from "./admin.js";
 import { bratCommand } from "./brat.js";
 import { burikCommand } from "./burik.js";
 import { commandHelpCommand } from "./help.js";
+import { daftarCommand } from "./daftar.js";
 import { downloadCommands } from "./download.js";
 import { menuCommand, picHeaderCommand } from "./menu.js";
 import { ownerCommand } from "./owner.js";
+import { nsfwCommand } from "./nsfw.js";
 import { aiAskCommand } from "./ai-ask.js";
+import { gelbooruCommand, danbooruCommand } from "./booru.js";
 import { pinCommand } from "./pinterest.js";
 import { pixivCommand } from "./pixiv.js";
 import { rankCommands } from "./rank.js";
@@ -43,9 +46,11 @@ import { base64Command, hashCommand, timeCommand, uuidCommand } from "./text-too
 const ALL: WaCommand[] = [
   menuCommand,
   ownerCommand,
+  daftarCommand,
   aiAskCommand,
   picHeaderCommand,
   commandHelpCommand,
+  nsfwCommand,
   pingCommand,
   neopingCommand,
   groupinfoCommand,
@@ -73,6 +78,8 @@ const ALL: WaCommand[] = [
   bratCommand,
   ...downloadCommands,
   pinCommand,
+  gelbooruCommand,
+  danbooruCommand,
   pixivCommand,
   wordleCommand,
   wordleSurrenderCommand,

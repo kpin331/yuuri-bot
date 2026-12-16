@@ -183,6 +183,33 @@ export function isGroupOnly(): boolean {
   return value === "true" || value === "1" || value === "yes" || value === "y" || value === "on";
 }
 
+// When true, members must run ".daftar" before using other bot features.
+// Default off so existing installations keep working without the extra gate.
+export function isRegisterOnly(): boolean {
+  const value = (process.env.REGISTER_ONLY ?? "").trim().toLowerCase();
+  return value === "true" || value === "1" || value === "yes" || value === "y" || value === "on";
+}
+
+export function getGelbooruApiKey(): string | null {
+  const value = process.env.GELBOORU_API_KEY?.trim();
+  return value && value.length > 0 ? value : null;
+}
+
+export function getGelbooruUserId(): string | null {
+  const value = process.env.GELBOORU_USER_ID?.trim();
+  return value && value.length > 0 ? value : null;
+}
+
+export function getDanbooruUsername(): string | null {
+  const value = process.env.DANBOORU_USERNAME?.trim();
+  return value && value.length > 0 ? value : null;
+}
+
+export function getDanbooruApiKey(): string | null {
+  const value = process.env.DANBOORU_API_KEY?.trim();
+  return value && value.length > 0 ? value : null;
+}
+
 // Normalizes a WhatsApp group id: accepts a full JID ("...@g.us") or a bare id
 // and always yields the "...@g.us" form.
 function normalizeGroupId(value: string): string {

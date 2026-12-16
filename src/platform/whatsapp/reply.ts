@@ -112,8 +112,13 @@ export function withMediaTimeout<T>(
   });
 }
 
-export function sendText(target: ReplyTarget, text: string): Promise<void> {
-  return send(target, { text });
+export interface SendTextOptions {
+  mentions?: string[];
+}
+
+export function sendText(target: ReplyTarget, text: string, options: SendTextOptions = {}): Promise<void> {
+  const mentions = options.mentions?.filter((jid) => jid.trim().length > 0);
+  return send(target, mentions?.length ? { text, mentions } : { text });
 }
 
 export interface ContactCard {

@@ -152,6 +152,22 @@ export function initDatabase(path: string = getDbPath()): void {
       last_seen    INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS wa_user_aliases (
+      alias_id   TEXT PRIMARY KEY,
+      user_id    TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_wa_user_aliases_user ON wa_user_aliases(user_id);
+
+    CREATE TABLE IF NOT EXISTS wa_registrations (
+      user_id      TEXT PRIMARY KEY,
+      display_name TEXT,
+      age          INTEGER NOT NULL CHECK(age >= 1 AND age <= 120),
+      gender       TEXT NOT NULL,
+      created_at   INTEGER NOT NULL,
+      updated_at   INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS wa_activity (
       user_id   TEXT NOT NULL,
       day       TEXT NOT NULL,
@@ -670,16 +686,148 @@ export function recordWaIncoming(activity: WaIncomingActivity): void {
   }
 }
 
+export function normalizeWaName(name: string | null | undefined): string {
+  return (name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 export function findWaUsersByName(name: string): string[] {
   if (!db) return [];
-  const normalized = name.trim().toLowerCase();
-  if (!normalized) return [];
-  return db.prepare("SELECT user_id FROM wa_users WHERE lower(trim(display_name)) = ? ORDER BY user_id LIMIT 10")
-    .all(normalized).map((row) => String(row.user_id));
+  const target = normalizeWaName(name);
+  if (!target) return [];
+
+  const matches = new Set<string>();
+  const collect = (rows: unknown[]): void => {
+    for (const raw of rows) {
+      const row = raw as Record<string, unknown>;
+      if (normalizeWaName(typeof row.display_name === "string" ? row.display_name : null) !== target) continue;
+      matches.add(String(row.user_id));
+    }
+  };
+  collect(db.prepare("SELECT user_id, display_name FROM wa_users").all());
+  collect(db.prepare("SELECT user_id, display_name FROM wa_registrations").all());
+
+  const resolved = new Set<string>();
+  for (const userId of matches) resolved.add(resolveWaUserId(userId));
+  return [...resolved].slice(0, 10);
 }
 
 export function hasWaUser(userId: string): boolean {
   return db?.prepare("SELECT 1 AS found FROM wa_users WHERE user_id=?").get(userId) !== undefined;
+}
+
+export function getWaDisplayName(userId: string): string | null {
+  if (!db) return null;
+  const user = db.prepare("SELECT display_name FROM wa_users WHERE user_id = ?").get(userId);
+  if (typeof user?.display_name === "string" && user.display_name.trim()) return user.display_name.trim();
+  const registration = db.prepare("SELECT display_name FROM wa_registrations WHERE user_id = ?").get(userId);
+  if (typeof registration?.display_name === "string" && registration.display_name.trim()) {
+    return registration.display_name.trim();
+  }
+  return null;
+}
+
+export function recordWaAlias(aliasId: string, userId: string, at: number = Date.now()): void {
+  if (!db) return;
+  const alias = aliasId.trim();
+  const user = userId.trim();
+  if (!alias || !user || alias === user) return;
+  db.prepare(
+    `INSERT INTO wa_user_aliases (alias_id, user_id, updated_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(alias_id) DO UPDATE SET
+       user_id = excluded.user_id,
+       updated_at = excluded.updated_at`,
+  ).run(alias, user, at);
+}
+
+export function recordWaAliases(
+  userId: string,
+  aliases: Array<string | null | undefined>,
+  at: number = Date.now(),
+): void {
+  for (const alias of aliases) {
+    if (typeof alias === "string" && alias.trim()) recordWaAlias(alias, userId, at);
+  }
+}
+
+export function resolveWaUserId(userId: string): string {
+  if (!db) return userId;
+  let current = userId;
+  const seen = new Set<string>();
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    const row = db.prepare("SELECT user_id FROM wa_user_aliases WHERE alias_id = ?").get(current);
+    if (!row || typeof row.user_id !== "string" || row.user_id === current) break;
+    current = row.user_id;
+  }
+  return current;
+}
+
+export interface WaRegistration {
+  userId: string;
+  displayName: string | null;
+  age: number;
+  gender: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface WaRegistrationInput {
+  userId: string;
+  displayName?: string | null;
+  age: number;
+  gender: string;
+  at?: number;
+}
+
+function toWaRegistration(row: Record<string, unknown>): WaRegistration {
+  return {
+    userId: String(row.user_id),
+    displayName: typeof row.display_name === "string" ? row.display_name : null,
+    age: Number(row.age),
+    gender: String(row.gender),
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+  };
+}
+
+function registrationForId(userId: string): WaRegistration | null {
+  if (!db) return null;
+  const row = db.prepare("SELECT * FROM wa_registrations WHERE user_id = ?").get(userId);
+  return row ? toWaRegistration(row as Record<string, unknown>) : null;
+}
+
+export function getWaRegistration(userId: string): WaRegistration | null {
+  const direct = registrationForId(userId);
+  if (direct) return direct;
+  if (!db) return null;
+  const aliases = db.prepare("SELECT alias_id FROM wa_user_aliases WHERE user_id = ? ORDER BY updated_at DESC")
+    .all(userId);
+  for (const row of aliases) {
+    const registration = registrationForId(String(row.alias_id));
+    if (registration) return registration;
+  }
+  return null;
+}
+
+export function isWaRegistered(userId: string): boolean {
+  return getWaRegistration(userId) !== null;
+}
+
+export function upsertWaRegistration(input: WaRegistrationInput): WaRegistration | null {
+  if (!db) return null;
+  const at = input.at ?? Date.now();
+  const displayName = input.displayName?.trim() || null;
+  db.prepare(
+    `INSERT INTO wa_registrations (user_id, display_name, age, gender, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET
+       display_name = excluded.display_name,
+       age = excluded.age,
+       gender = excluded.gender,
+       updated_at = excluded.updated_at`,
+  ).run(input.userId, displayName, input.age, input.gender, at, at);
+  return registrationForId(input.userId);
 }
 
 export function listWaUserIds(): string[] {

@@ -1,4 +1,4 @@
-import { checkRateLimit, consumeQuota, getQuota, resolveRole } from "../../core/access.js";
+import { checkRateLimit, consumeQuota, getQuota, resolveRole, type Role } from "../../core/access.js";
 import { recordPanelCommand } from "../../lib/panel-bridge.js";
 import { formatWait } from "../../core/time.js";
 import {
@@ -7,15 +7,26 @@ import {
   getOwnerPrefix,
   isEveryoneAllowed,
   isGroupAllowed,
+  isRegisterOnly,
 } from "../../lib/config.js";
-import { isCommandEnabled, isDatabaseReady, isWaBanned, recordWaIncoming } from "../../lib/db.js";
+import {
+  isCommandEnabled,
+  isDatabaseReady,
+  isWaBanned,
+  isWaRegistered,
+  recordWaAliases,
+  recordWaIncoming,
+  resolveWaUserId,
+} from "../../lib/db.js";
 import { addXp } from "../../lib/xp-storage.js";
 import { isBalanceFrozen } from "../../lib/casino-storage.js";
 import { rollXp } from "../../lib/xp.js";
+import { getWordleSession } from "../../lib/wordle-storage.js";
 import { findCommand } from "./commands/index.js";
-import { maybeHandleBratReply } from "./commands/brat.js";
+import { bratStore, maybeHandleBratReply } from "./commands/brat.js";
+import { maybeHandleDaftarReply } from "./commands/daftar.js";
 import { menuCommand } from "./commands/menu.js";
-import { maybeHandlePlayReply } from "./commands/play.js";
+import { maybeHandlePlayReply, playStore } from "./commands/play.js";
 import { maybeHandleWordleReply } from "./commands/wordle.js";
 import { runWhatsAppAiReply } from "./ai-reply.js";
 import { findCatalogSticker, requestStickerExplanation, whatsappStickerId } from "../../lib/sticker-catalog.js";
@@ -26,9 +37,11 @@ import { isMediaSendTimeout, replyTo, sendText, wasSentByBot } from "./reply.js"
 import type { IncomingMessage } from "./types.js";
 import { readFile } from "node:fs/promises";
 import { handleShellMessage, isBotPaused, isShellResumeCommand } from "../shell.js";
-import { downloadMedia } from "./message.js";
+import { downloadMedia, extractMentionedJids } from "./message.js";
+import { isLidJid, jidDigits } from "./identity.js";
 
 const MAX_AI_IMAGE_BYTES = 8 * 1024 * 1024;
+const REGISTER_REQUIRED_MESSAGE = "🚫kamu belum daftar. silahkan pakai .daftar untuk melanjutkan";
 
 interface ParsedCommand {
   prefix: string;
@@ -53,14 +66,7 @@ function parseCommand(text: string): ParsedCommand | null {
 }
 
 function whatsappMentionsBot(message: IncomingMessage): boolean {
-  const content = normalizeMessageContent(message.message.message);
-  if (!content) return false;
-  const mentioned = [
-    ...(content.extendedTextMessage?.contextInfo?.mentionedJid ?? []),
-    ...(content.imageMessage?.contextInfo?.mentionedJid ?? []),
-    ...(content.videoMessage?.contextInfo?.mentionedJid ?? []),
-    ...(content.documentMessage?.contextInfo?.mentionedJid ?? []),
-  ].map(normalizeJid);
+  const mentioned = extractMentionedJids(message.message).map(normalizeJid);
   const botIds = [message.sock.user?.id, message.sock.user?.lid]
     .filter((id): id is string => typeof id === "string")
     .map(normalizeJid);
@@ -162,6 +168,36 @@ async function isGroupAdmin(message: IncomingMessage): Promise<boolean> {
   return value;
 }
 
+function recordIdentity(message: IncomingMessage): void {
+  const aliases: Array<string | null> = [message.userId, message.phone];
+  for (const jid of [message.senderJid, message.senderAlt]) {
+    if (!jid) continue;
+    const digits = jidDigits(jid);
+    if (!digits) continue;
+    aliases.push(isLidJid(jid) || jid.toLowerCase().includes("@lid") ? `lid:${digits}` : digits);
+  }
+  recordWaAliases(message.userId, aliases);
+}
+
+function isRegisteredIdentity(userId: string): boolean {
+  return isWaRegistered(userId) || isWaRegistered(resolveWaUserId(userId));
+}
+
+async function gateUnregisteredMember(message: IncomingMessage, role: Role): Promise<boolean> {
+  if (!isRegisterOnly() || role !== "member") return false;
+  if (isRegisteredIdentity(message.userId)) return false;
+  await sendText(replyTo(message), REGISTER_REQUIRED_MESSAGE);
+  return true;
+}
+
+async function gateCurrentMember(message: IncomingMessage, baseRole: Role): Promise<boolean> {
+  if (baseRole !== "member") return false;
+  if (!isRegisterOnly()) return false;
+  if (isRegisteredIdentity(message.userId)) return false;
+  const role = message.isGroup ? resolveRole(message.phone, await isGroupAdmin(message)) : baseRole;
+  return gateUnregisteredMember(message, role);
+}
+
 // The main entry point: decides the sender's role, applies the shared anti-abuse
 // rules (ban, rate limit, daily quota), then runs the matching command.
 export async function handleIncoming(message: IncomingMessage): Promise<void> {
@@ -176,6 +212,7 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
     "INTERACTION",
     `platform=whatsapp message_id=${message.message?.key?.id ?? "unknown"} sender=${sender} sender_ip=not_exposed_by_platform chat_id=${message.chatId}${message.isGroup ? ` group_id=${message.chatId}` : ""} chat_type=${message.isGroup ? "group" : "private"} command=${commandName}`,
   );
+  recordIdentity(message);
   const hasSticker = Boolean(normalizeMessageContent(message.message.message)?.stickerMessage);
   const hasImage = Boolean(normalizeMessageContent(message.message.message)?.imageMessage);
 
@@ -222,31 +259,47 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
 
   const reply = replyTo(message);
 
+  if (await maybeHandleDaftarReply(message)) return;
+
   if (message.text.trim().toLowerCase() === "jarvis") {
     if (!isEveryoneAllowed() && baseRole === "member") {
       return;
     }
+    if (await gateCurrentMember(message, baseRole)) return;
     await sendText(reply, "siap,pak");
     await menuCommand.run({ message, args: "", role: baseRole });
     return;
   }
 
   // Let an in-progress ".brat" or ".play" consume a plain format reply first.
+  if (bratStore.get(message.chatId, message.userId) || playStore.get(message.chatId, message.userId)) {
+    if (await gateCurrentMember(message, baseRole)) return;
+  }
   if (await maybeHandleBratReply(message)) return;
   if (await maybeHandlePlayReply(message)) return;
 
   const parsed = parseCommand(message.text);
   if (!parsed) {
     if (!isEveryoneAllowed() && baseRole === "member") return;
+    if (
+      message.text &&
+      isDatabaseReady() &&
+      getWordleSession("whatsapp", message.chatId, message.userId)
+    ) {
+      if (await gateCurrentMember(message, baseRole)) return;
+    }
     if (message.text && await maybeHandleWordleReply(message)) return;
-    if (!isCommandEnabled("ai")) return;
     if (message.isGroup) {
       if (!whatsappMentionsBot(message)) return;
+      if (await gateCurrentMember(message, baseRole)) return;
+      if (!isCommandEnabled("ai")) return;
       const prompt = message.text ? removeWhatsAppBotMention(message.text, message) : "";
       if (hasImage) await handleWhatsAppImage(message, prompt);
       else if (prompt) await runWhatsAppAiReply(message, baseRole, prompt);
       return;
     }
+    if (await gateCurrentMember(message, baseRole)) return;
+    if (!isCommandEnabled("ai")) return;
     if (hasImage) {
       await handleWhatsAppImage(message, message.text.trim());
       return;
@@ -275,6 +328,9 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
   // Group admins gain the admin role for command gating.
   const role = resolveRole(message.phone, groupAdmin);
 
+  const isDaftarCommand = parsed.prefix === getCommandPrefix() && parsed.name === "daftar";
+  if (!isDaftarCommand && await gateUnregisteredMember(message, role)) return;
+
   if (parsed.prefix === getOwnerPrefix() && parsed.name === "toggle") {
     await runOwnerToggle(message, parsed.args, role);
     return;
@@ -302,12 +358,10 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
   let command = findCommand(parsed.name);
   let adminPrefixCommand = false;
 
-  // Keep command toggles separate from admin utilities and Pixiv settings.
+  // Keep command toggles separate from admin utilities.
   if (parsed.prefix === getAdminPrefix()) {
     if (parsed.args === "" && (parsed.name === "ping" || parsed.name === "neoping" || parsed.name === "groupinfo")) {
       adminPrefixCommand = true;
-    } else if (parsed.name === "pixiv" && /^nsfw(?:\s|$)/i.test(parsed.args)) {
-      // Pixiv settings stay owner-only inside the shared command handler.
     } else {
       await runToggle(message, `${parsed.name} ${parsed.args}`.trim(), role);
       return;
@@ -325,8 +379,7 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
 
   // "$command" - explicit owner-only invocation.
   if (parsed.prefix === getOwnerPrefix()) {
-    const ownerPixivSetting = parsed.name === "pixiv" && /^nsfw(?:\s|$)/i.test(parsed.args);
-    if (!command || (!command.ownerOnly && !command.groupOnly && !ownerPixivSetting)) {
+    if (!command || (!command.ownerOnly && !command.groupOnly)) {
       await sendText(reply, "Perintah tidak dikenal.");
       return;
     }

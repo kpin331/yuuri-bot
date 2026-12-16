@@ -30,20 +30,30 @@ export function extractText(message: WAMessage): string {
   return raw.trim();
 }
 
+// Collects mentioned JIDs from the contextInfo of any message content type.
+export function extractMentionedJids(message: WAMessage): string[] {
+  const content = normalizeMessageContent(message.message);
+  if (!content) return [];
+  const mentioned = new Set<string>();
+  for (const value of Object.values(content)) {
+    const context = (value as { contextInfo?: { mentionedJid?: unknown } } | null | undefined)?.contextInfo;
+    const list = context?.mentionedJid;
+    if (!Array.isArray(list)) continue;
+    for (const jid of list) {
+      if (typeof jid === "string" && jid.trim()) mentioned.add(jid);
+    }
+  }
+  return [...mentioned];
+}
+
 // The contextInfo that tells us a message is a reply, checking every content
 // type that can carry one.
 function contextOf(content: proto.IMessage): proto.IContextInfo | null {
-  return (
-    content.extendedTextMessage?.contextInfo ??
-    content.imageMessage?.contextInfo ??
-    content.videoMessage?.contextInfo ??
-    content.audioMessage?.contextInfo ??
-    content.documentMessage?.contextInfo ??
-    content.stickerMessage?.contextInfo ??
-    content.buttonsResponseMessage?.contextInfo ??
-    content.listResponseMessage?.contextInfo ??
-    null
-  );
+  for (const value of Object.values(content)) {
+    const context = (value as { contextInfo?: proto.IContextInfo } | null | undefined)?.contextInfo;
+    if (context) return context;
+  }
+  return null;
 }
 
 // Rebuilds the quoted message as a WAMessage so it can be downloaded or replied
