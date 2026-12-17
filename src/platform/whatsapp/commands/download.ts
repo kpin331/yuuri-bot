@@ -43,7 +43,7 @@ async function runDownload(
         return false;
       }
 
-      const files = await download(url, resolved, dir);
+      const files = await download(url, resolved, dir, { maxHeight: options.resolution });
       if (files.length === 0) {
         await sendText(reply, "Tidak ditemukan media yang dapat diunduh dari tautan itu.");
         return false;

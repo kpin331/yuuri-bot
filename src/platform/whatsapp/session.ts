@@ -11,6 +11,8 @@ export interface WaPlaySession {
   results: SearchResult[];
   selected?: SearchResult;
   meta?: PlayMeta;
+  /** Raw yt-dlp metadata reused so the download skips a second extraction. */
+  infoJson?: string;
   /** Extra line shown in the format prompt (e.g. "matched from YouTube"). */
   note?: string;
   createdAt: number;

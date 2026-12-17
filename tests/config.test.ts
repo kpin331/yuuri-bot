@@ -12,6 +12,7 @@ import {
   getMediaSendTimeoutMs,
   getOwnerNumbers,
   getPairingNumber,
+  getPlayVideoHeight,
   getRateLimit,
   getRateWindowSeconds,
   getSpotifyClientId,
@@ -269,5 +270,29 @@ describe("downloader config", () => {
       process.env.YTDLP_IMPERSONATE = value;
       assert.equal(getImpersonateTarget(), null, value);
     }
+  });
+});
+
+describe("play video height config", () => {
+  let previous: string | undefined;
+
+  beforeEach(() => {
+    previous = process.env.PLAY_VIDEO_HEIGHT;
+    delete process.env.PLAY_VIDEO_HEIGHT;
+  });
+
+  afterEach(() => {
+    if (previous === undefined) delete process.env.PLAY_VIDEO_HEIGHT;
+    else process.env.PLAY_VIDEO_HEIGHT = previous;
+  });
+
+  it("defaults to 720 and validates overrides", () => {
+    assert.equal(getPlayVideoHeight(), 720);
+    process.env.PLAY_VIDEO_HEIGHT = "1080";
+    assert.equal(getPlayVideoHeight(), 1080);
+    process.env.PLAY_VIDEO_HEIGHT = "abc";
+    assert.equal(getPlayVideoHeight(), 720);
+    process.env.PLAY_VIDEO_HEIGHT = "0";
+    assert.equal(getPlayVideoHeight(), 720);
   });
 });

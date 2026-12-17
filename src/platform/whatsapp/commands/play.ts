@@ -11,7 +11,7 @@ import { DURATION_LIMIT_MESSAGE, durationLimitError, parsePlayLink, resolvePlayI
 import { fetchPlayThumbnail } from "../../../lib/play-thumbnail.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
-import { downloadAudio, downloadVideo, probeMeta, searchYouTube } from "../../../lib/youtube.js";
+import { downloadAudio, downloadVideo, probeInfo, searchYouTube } from "../../../lib/youtube.js";
 import { isMediaSendTimeout, replyTo, sendAudio, sendImage, sendText, sendVideo, withProcessingReaction } from "../reply.js";
 import { WaPlaySessionStore, type WaPlaySession } from "../session.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
@@ -61,7 +61,9 @@ async function deliver(message: IncomingMessage, session: WaPlaySession, kind: P
 
     const dir = await makeTempDir("wa-play");
     try {
-      const result = kind === "audio" ? await downloadAudio(dir, url) : await downloadVideo(dir, url);
+      const result = kind === "audio"
+        ? await downloadAudio(dir, url, { infoJson: session.infoJson })
+        : await downloadVideo(dir, url, { infoJson: session.infoJson, duration: meta?.duration });
       if (!result) {
         await sendText(reply, "Pengunduhan gagal.");
         return false;
@@ -156,6 +158,7 @@ export const playCommand: WaCommand = {
           uploader: value.meta.uploader,
         },
         meta: value.meta,
+        infoJson: value.infoJson,
         note,
       });
       await sendFormatPrompt(message, value.meta, note);
@@ -194,10 +197,11 @@ export async function maybeHandlePlayReply(message: IncomingMessage): Promise<bo
       return true;
     }
     await withProcessingReaction(message, async () => {
-      const probed = await probeMeta(selected.url);
-      const meta = probed
-        ? { ...probed, thumbnail: probed.thumbnail ?? selected.thumbnail }
+      const probed = selected.duration === undefined ? await probeInfo(selected.url) : null;
+      const meta: PlayMeta = probed
+        ? { ...probed.meta, thumbnail: probed.meta.thumbnail ?? selected.thumbnail }
         : {
+          id: selected.id,
           title: selected.title,
           uploader: selected.uploader,
           duration: selected.duration,
@@ -210,6 +214,7 @@ export async function maybeHandlePlayReply(message: IncomingMessage): Promise<bo
       }
       session.selected = selected;
       session.meta = meta;
+      session.infoJson = probed?.infoJson;
       session.stage = "format";
       await sendFormatPrompt(message, meta);
     });

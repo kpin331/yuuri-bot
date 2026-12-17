@@ -1,3 +1,5 @@
+import { DEFAULT_VIDEO_HEIGHT } from "./ytdlp-format.js";
+
 function parseNumericId(value: string | undefined): number | null {
   if (!value) return null;
   const trimmed = value.trim();
@@ -272,6 +274,12 @@ export function getImpersonateTarget(): string | null {
     return null;
   }
   return value;
+}
+
+// Highest video height .play downloads. 720p keeps H.264 clips under the
+// upload limit without a re-encode; raise it for sharper but slower videos.
+export function getPlayVideoHeight(): number {
+  return positiveInt(process.env.PLAY_VIDEO_HEIGHT, DEFAULT_VIDEO_HEIGHT);
 }
 
 // === Database backup ===

@@ -4,7 +4,7 @@ import {
   getSpotifyClientSecret,
 } from "./config.js";
 import type { PlayMeta } from "./play.js";
-import { probeMeta, searchYouTube } from "./youtube.js";
+import { probeInfo, searchYouTube } from "./youtube.js";
 
 // Link handling for /play (.play). Plain text is treated as a search query;
 // supported links are turned into something the downloader (yt-dlp) understands.
@@ -180,6 +180,7 @@ export interface PlayResolved {
   meta: PlayMeta;
   matchedFromYouTube: boolean;
   matchedQuery?: string;
+  infoJson?: string;
 }
 
 export type PlayResolve =
@@ -286,8 +287,8 @@ async function resolveSpotify(url: string): Promise<PlayResolve> {
   }
 
   const best = results[0]!;
-  const probed = await probeMeta(best.url);
-  const meta: PlayMeta = probed ?? {
+  const probed = await probeInfo(best.url);
+  const meta: PlayMeta = probed?.meta ?? {
     id: best.id,
     title: best.title,
     uploader: best.uploader,
@@ -301,7 +302,14 @@ async function resolveSpotify(url: string): Promise<PlayResolve> {
 
   return {
     type: "media",
-    value: { source: "spotify", url: best.url, meta, matchedFromYouTube: true, matchedQuery: query },
+    value: {
+      source: "spotify",
+      url: best.url,
+      meta,
+      matchedFromYouTube: true,
+      matchedQuery: query,
+      infoJson: probed?.infoJson,
+    },
   };
 }
 
@@ -345,14 +353,20 @@ export async function resolvePlayInput(input: string): Promise<PlayResolve> {
     }
   }
 
-  const meta = await probeMeta(target.url);
-  if (!meta) return { type: "error", message: UNREADABLE_MESSAGE };
+  const probed = await probeInfo(target.url);
+  if (!probed) return { type: "error", message: UNREADABLE_MESSAGE };
 
-  const tooLong = durationLimitError(meta, getMaxDurationMinutes());
+  const tooLong = durationLimitError(probed.meta, getMaxDurationMinutes());
   if (tooLong) return { type: "error", message: tooLong };
 
   return {
     type: "media",
-    value: { source: target.source, url: target.url, meta, matchedFromYouTube: false },
+    value: {
+      source: target.source,
+      url: target.url,
+      meta: probed.meta,
+      matchedFromYouTube: false,
+      infoJson: probed.infoJson,
+    },
   };
 }

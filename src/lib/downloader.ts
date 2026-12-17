@@ -2,6 +2,7 @@ import { join } from "node:path";
 import { exec } from "./exec.js";
 import { collectMedia, MAX_UPLOAD_BYTES, type MediaFile } from "./media.js";
 import { galleryDlCookieArgs, impersonateArgs, TOOLS, ytDlpCookieArgs } from "./tools.js";
+import { videoFormatSelector } from "./ytdlp-format.js";
 
 export type Platform = "ig" | "x" | "fb" | "tt" | "auto";
 type DownloadTool = "gallery" | "ytdlp";
@@ -46,7 +47,7 @@ function strategiesFor(platform: Platform): DownloadTool[] {
   }
 }
 
-async function runYtDlp(url: string, dir: string): Promise<void> {
+async function runYtDlp(url: string, dir: string, maxHeight: number | null): Promise<void> {
   const args = [
     "--no-warnings",
     "--no-progress",
@@ -58,7 +59,7 @@ async function runYtDlp(url: string, dir: string): Promise<void> {
     "--max-filesize",
     `${Math.floor(MAX_UPLOAD_BYTES / (1024 * 1024))}M`,
     "-f",
-    "bv*+ba/b",
+    videoFormatSelector(maxHeight),
     "--merge-output-format",
     "mp4",
     "--write-info-json",
@@ -83,17 +84,22 @@ async function runGalleryDl(url: string, dir: string): Promise<void> {
   await exec(TOOLS.galleryDl, args, { timeoutMs: DOWNLOAD_TIMEOUT_MS });
 }
 
+export interface DownloadOptions {
+  maxHeight?: number | null;
+}
+
 // Tries the platform's downloader strategies in order and returns every media
 // file found in the target directory.
 export async function download(
   url: string,
   platform: Platform,
   dir: string,
+  options: DownloadOptions = {},
 ): Promise<MediaFile[]> {
   for (const tool of strategiesFor(platform)) {
     try {
       if (tool === "ytdlp") {
-        await runYtDlp(url, dir);
+        await runYtDlp(url, dir, options.maxHeight ?? null);
       } else {
         await runGalleryDl(url, dir);
       }
