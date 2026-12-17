@@ -1,3 +1,9 @@
+import { lookup as systemLookup } from "node:dns";
+import { Resolver } from "node:dns/promises";
+import { request as httpRequest, type IncomingMessage } from "node:http";
+import { request as httpsRequest, type RequestOptions as HttpsRequestOptions } from "node:https";
+import type { LookupFunction } from "node:net";
+import { BOT_VERSION } from "./bot-info.js";
 import {
   getDanbooruApiKey,
   getDanbooruUsername,
@@ -35,6 +41,128 @@ const DEFAULT_LIMIT = 5;
 const STILL_IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp"]);
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
+const DANBOORU_USER_AGENT_NAME = "YuuriBot";
+const DANBOORU_HOST_PATTERN = /(^|\.)donmai\.us$/i;
+const DANBOORU_DNS_SERVERS = ["1.1.1.1", "1.0.0.1"];
+
+export function isDanbooruHost(hostname: string): boolean {
+  return DANBOORU_HOST_PATTERN.test(hostname);
+}
+
+function isDanbooruUrl(value: string): boolean {
+  try {
+    return isDanbooruHost(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+
+export function danbooruUserAgent(username?: string | null): string {
+  const base = `${DANBOORU_USER_AGENT_NAME}/${BOT_VERSION}`;
+  const user = username?.trim();
+  return user ? `${base} (user ${user})` : base;
+}
+
+// The ISP DNS hijacks danbooru.donmai.us and cdn.donmai.us on some networks.
+const danbooruResolver = new Resolver({ timeout: 5_000, tries: 2 });
+danbooruResolver.setServers(DANBOORU_DNS_SERVERS);
+const fallbackLookup = systemLookup as LookupFunction;
+
+const danbooruLookup: LookupFunction = (hostname, options, callback) => {
+  if (!isDanbooruHost(hostname)) {
+    fallbackLookup(hostname, options, callback);
+    return;
+  }
+  danbooruResolver.resolve4(hostname).then(
+    (addresses) => {
+      const [first] = addresses;
+      if (!first) {
+        fallbackLookup(hostname, options, callback);
+        return;
+      }
+      if (options.all) {
+        callback(null, addresses.map((address) => ({ address, family: 4 })));
+      } else {
+        callback(null, first, 4);
+      }
+    },
+    () => fallbackLookup(hostname, options, callback),
+  );
+};
+
+function toRequestUrl(input: Parameters<typeof fetch>[0]): URL {
+  if (input instanceof URL) return input;
+  if (typeof input === "string") return new URL(input);
+  return new URL(input.url);
+}
+
+function requestWithLookup(
+  url: URL,
+  init: RequestInit,
+  lookup: LookupFunction,
+  redirectsLeft = 5,
+): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const headerObject: Record<string, string> = {};
+    new Headers(init.headers).forEach((value, key) => {
+      headerObject[key] = value;
+    });
+    const options: HttpsRequestOptions = {
+      method: init.method ?? "GET",
+      headers: headerObject,
+      lookup,
+      signal: init.signal ?? undefined,
+    };
+    const onResponse = (res: IncomingMessage): void => {
+      const status = res.statusCode ?? 0;
+      const location = res.headers.location;
+      if (status >= 300 && status < 400 && location && redirectsLeft > 0) {
+        res.resume();
+        const nextUrl = new URL(location, url);
+        let nextInit = init;
+        if (nextUrl.origin !== url.origin) {
+          const nextHeaders = new Headers(init.headers);
+          nextHeaders.delete("authorization");
+          nextHeaders.delete("cookie");
+          nextInit = { ...init, headers: nextHeaders };
+        }
+        requestWithLookup(nextUrl, nextInit, lookup, redirectsLeft - 1).then(resolve, reject);
+        return;
+      }
+      const chunks: Buffer[] = [];
+      res.on("data", (chunk: Buffer) => chunks.push(chunk));
+      res.on("error", reject);
+      res.on("end", () => {
+        const responseHeaders = new Headers();
+        for (const [key, value] of Object.entries(res.headers)) {
+          if (Array.isArray(value)) {
+            for (const item of value) responseHeaders.append(key, item);
+          } else if (value !== undefined) {
+            responseHeaders.set(key, value);
+          }
+        }
+        resolve(
+          new Response(Buffer.concat(chunks), {
+            status,
+            statusText: res.statusMessage,
+            headers: responseHeaders,
+          }),
+        );
+      });
+    };
+    const req =
+      url.protocol === "http:"
+        ? httpRequest(url, options, onResponse)
+        : httpsRequest(url, options, onResponse);
+    req.on("error", reject);
+    req.end();
+  });
+}
+
+const danbooruFetch: typeof fetch = (input, init) => {
+  const url = toRequestUrl(input);
+  return requestWithLookup(url, init ?? {}, danbooruLookup);
+};
 
 export function normalizeBooruRating(value: string): BooruRating | null {
   const normalized = value.trim().toLowerCase();
@@ -248,17 +376,17 @@ export async function searchDanbooru(
   rating: BooruRating,
   options: BooruFetchOptions = {},
 ): Promise<BooruPost[]> {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = options.fetchImpl ?? danbooruFetch;
   const limit = options.limit ?? DEFAULT_LIMIT;
   const url = new URL("https://danbooru.donmai.us/posts.json");
   url.searchParams.set("tags", buildBooruQueryTags(tags, rating, "danbooru"));
   url.searchParams.set("limit", String(limit));
 
+  const username = getDanbooruUsername();
   const headers: Record<string, string> = {
     Accept: "application/json",
-    "User-Agent": USER_AGENT,
+    "User-Agent": danbooruUserAgent(username),
   };
-  const username = getDanbooruUsername();
   const apiKey = getDanbooruApiKey();
   if (username && apiKey) {
     headers.Authorization = `Basic ${Buffer.from(`${username}:${apiKey}`, "utf8").toString("base64")}`;
@@ -278,9 +406,13 @@ export async function searchDanbooru(
     .slice(0, limit);
 }
 
-export async function downloadBooruImage(imageUrl: string, fetchImpl: FetchLike = fetch): Promise<Buffer> {
-  const response = await fetchImpl(imageUrl, {
-    headers: { "User-Agent": USER_AGENT },
+export async function downloadBooruImage(imageUrl: string, fetchImpl?: FetchLike): Promise<Buffer> {
+  const danbooruImage = isDanbooruUrl(imageUrl);
+  const request = fetchImpl ?? (danbooruImage ? danbooruFetch : fetch);
+  const response = await request(imageUrl, {
+    headers: {
+      "User-Agent": danbooruImage ? danbooruUserAgent(getDanbooruUsername()) : USER_AGENT,
+    },
     signal: AbortSignal.timeout(API_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`Gagal mengunduh gambar booru (HTTP ${response.status})`);

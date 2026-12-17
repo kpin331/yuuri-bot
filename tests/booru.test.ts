@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { clearAiImageCache } from "../src/lib/ai-image.js";
+import { BOT_VERSION } from "../src/lib/bot-info.js";
 import {
   booruRatingTag,
   buildBooruQueryTags,
+  danbooruUserAgent,
+  downloadBooruImage,
   isBooruRatingAllowed,
+  isDanbooruHost,
   isStillImageUrl,
   normalizeBooruRating,
   parseBooruArgs,
@@ -206,6 +210,9 @@ describe("booru API requests and normalization", () => {
     assert.equal(requested.searchParams.get("limit"), "5");
     const auth = new Headers(headers).get("authorization");
     assert.equal(auth, `Basic ${Buffer.from("booru-user:booru-key").toString("base64")}`);
+    const userAgent = new Headers(headers).get("user-agent");
+    assert.equal(userAgent, `YuuriBot/${BOT_VERSION} (user booru-user)`);
+    assert.doesNotMatch(userAgent ?? "", /Mozilla/);
 
     assert.deepEqual(posts.map((post) => post.id), [10, 14]);
     assert.equal(posts[0]?.imageUrl, "https://cdn.example/10.jpg");
@@ -223,6 +230,32 @@ describe("booru API requests and normalization", () => {
     }) as typeof fetch;
     await searchDanbooru(["cat"], "aman", { fetchImpl: fetchWithoutAuth });
     assert.equal(new Headers(headersWithoutKey).get("authorization"), null);
+  });
+
+  it("builds a non-browser Danbooru user agent", () => {
+    assert.equal(danbooruUserAgent("booru-user"), `YuuriBot/${BOT_VERSION} (user booru-user)`);
+    assert.equal(danbooruUserAgent(undefined), `YuuriBot/${BOT_VERSION}`);
+    assert.doesNotMatch(danbooruUserAgent("booru-user"), /Mozilla|Chrome/);
+  });
+
+  it("recognizes Danbooru hosts and picks the matching image UA", async () => {
+    assert.equal(isDanbooruHost("danbooru.donmai.us"), true);
+    assert.equal(isDanbooruHost("cdn.donmai.us"), true);
+    assert.equal(isDanbooruHost("gelbooru.com"), false);
+    assert.equal(isDanbooruHost("notdonmai.us"), false);
+
+    process.env.DANBOORU_USERNAME = "booru-user";
+    const seen: string[] = [];
+    const fetchImpl = (async (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      seen.push(new Headers(init?.headers).get("user-agent") ?? "");
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+    }) as typeof fetch;
+
+    await downloadBooruImage("https://cdn.donmai.us/sample.jpg", fetchImpl);
+    await downloadBooruImage("https://img.example/sample.jpg", fetchImpl);
+
+    assert.equal(seen[0], `YuuriBot/${BOT_VERSION} (user booru-user)`);
+    assert.match(seen[1] ?? "", /Mozilla\/5\.0/);
   });
 });
 
