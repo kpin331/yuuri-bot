@@ -1,5 +1,6 @@
-import { playCasino, validateCasino, type CasinoGame } from "../../../lib/casino.js";
+import { playCasinoResult, validateCasino, type CasinoGame } from "../../../lib/casino.js";
 import { getWallet } from "../../../lib/casino-storage.js";
+import { maybeSendEasterEgg } from "../easter-egg.js";
 import { replyTo, sendText } from "../reply.js";
 import type { WaCommand } from "../types.js";
 
@@ -9,7 +10,10 @@ function command(name: string, game: CasinoGame): WaCommand {
     quotaCost: 3,
     validate: (args, userId) => validateCasino(game, args, userId),
     run: async ({ message, args }) => {
-      await sendText(replyTo(message), playCasino(game, args, message.userId));
+      const reply = replyTo(message);
+      const result = playCasinoResult(game, args, message.userId);
+      await sendText(reply, result.message);
+      await maybeSendEasterEgg(reply, result.bet);
     },
   };
 }

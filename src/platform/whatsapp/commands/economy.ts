@@ -7,6 +7,7 @@ import {
   resolveWaUserId,
 } from "../../../lib/db.js";
 import { addMoneyMessage, bankMessage, exchangePointsMessage, loanMessage, parseMoneyAmount, payOffAllLoansMessage, transferMessage } from "../../../lib/economy.js";
+import { maybeSendEasterEgg } from "../easter-egg.js";
 import { isLidJid, jidDigits } from "../identity.js";
 import { extractMentionedJids } from "../message.js";
 import { replyTo, sendText } from "../reply.js";
@@ -98,9 +99,12 @@ function makeTransferCommand(ownerGrant: boolean): WaCommand["run"] {
       return;
     }
 
-    await sendText(reply, ownerGrant
-      ? addMoneyMessage(result.targetId, result.amount)
-      : transferMessage(message.userId, result.targetId, result.amount));
+    let successAmount: number | null = null;
+    const response = ownerGrant
+      ? addMoneyMessage(result.targetId, result.amount, (amount) => { successAmount = amount; })
+      : transferMessage(message.userId, result.targetId, result.amount, (amount) => { successAmount = amount; });
+    await sendText(reply, response);
+    await maybeSendEasterEgg(reply, successAmount);
   };
 }
 
@@ -109,14 +113,22 @@ export const economyCommands: WaCommand[] = [
     name: "tukar",
     free: true,
     run: async ({ message, args }) => {
-      await sendText(replyTo(message), exchangePointsMessage(message.userId, args, getCommandPrefix()));
+      const reply = replyTo(message);
+      let successAmount: number | null = null;
+      const response = exchangePointsMessage(message.userId, args, getCommandPrefix(), (amount) => { successAmount = amount; });
+      await sendText(reply, response);
+      await maybeSendEasterEgg(reply, successAmount);
     },
   },
   {
     name: "bank",
     free: true,
     run: async ({ message, args }) => {
-      await sendText(replyTo(message), bankMessage(message.userId, args, getCommandPrefix()));
+      const reply = replyTo(message);
+      let successAmount: number | null = null;
+      const response = bankMessage(message.userId, args, getCommandPrefix(), (amount) => { successAmount = amount; });
+      await sendText(reply, response);
+      await maybeSendEasterEgg(reply, successAmount);
     },
   },
   { name: "tf", aliases: ["transfer"], free: true, run: makeTransferCommand(false) },
@@ -125,14 +137,22 @@ export const economyCommands: WaCommand[] = [
     name: "pinjam",
     free: true,
     run: async ({ message, args }) => {
-      await sendText(replyTo(message), loanMessage("whatsapp", message.userId, args, getCommandPrefix()));
+      const reply = replyTo(message);
+      let successAmount: number | null = null;
+      const response = loanMessage("whatsapp", message.userId, args, getCommandPrefix(), Date.now(), (amount) => { successAmount = amount; });
+      await sendText(reply, response);
+      await maybeSendEasterEgg(reply, successAmount);
     },
   },
   {
     name: "lunas",
     free: true,
     run: async ({ message }) => {
-      await sendText(replyTo(message), payOffAllLoansMessage("whatsapp", message.userId));
+      const reply = replyTo(message);
+      let successAmount: number | null = null;
+      const response = payOffAllLoansMessage("whatsapp", message.userId, Date.now(), (amount) => { successAmount = amount; });
+      await sendText(reply, response);
+      await maybeSendEasterEgg(reply, successAmount);
     },
   },
 ];

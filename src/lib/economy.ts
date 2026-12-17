@@ -13,7 +13,7 @@ export function parseMoneyAmount(raw: string): number | null {
   return Number.isSafeInteger(amount) ? amount : null;
 }
 
-export function exchangePointsMessage(userId: string, args: string, prefix: string): string {
+export function exchangePointsMessage(userId: string, args: string, prefix: string, onSuccess?: (amount: number) => void): string {
   const wallet = getWallet(userId);
   if (!wallet) return "Penyimpanan kasino belum siap.";
   const raw = args.trim();
@@ -39,10 +39,11 @@ export function exchangePointsMessage(userId: string, args: string, prefix: stri
     if (result.reason === "limit") return "Saldo wallet sudah terlalu besar untuk ditambah dengan aman.";
     return "Penyimpanan kasino belum siap.";
   }
+  onSuccess?.(points * 10_000);
   return `Berhasil menukar ${points} Point menjadi ${money(points * 10_000)}. Saldo wallet: ${money(result.wallet.balance)}. Sisa Point: ${result.wallet.points}.`;
 }
 
-export function bankMessage(userId: string, args: string, prefix: string): string {
+export function bankMessage(userId: string, args: string, prefix: string, onSuccess?: (amount: number) => void): string {
   const wallet = getWallet(userId);
   if (!wallet) return "Penyimpanan kasino belum siap.";
   const parts = args.trim().split(/\s+/).filter(Boolean);
@@ -76,10 +77,11 @@ export function bankMessage(userId: string, args: string, prefix: string): strin
     return "Penyimpanan kasino belum siap.";
   }
   const actionText = action === "deposit" ? "disetor ke bank" : "ditarik dari bank";
+  onSuccess?.(amount);
   return `Berhasil ${actionText} ${money(amount)}. Saldo wallet: ${money(result.wallet.balance)}. Saldo bank: ${money(result.wallet.bankBalance)}.`;
 }
 
-export function transferMessage(senderId: string, recipientId: string, amount: number): string {
+export function transferMessage(senderId: string, recipientId: string, amount: number, onSuccess?: (amount: number) => void): string {
   const result = transferWallet(senderId, recipientId, amount);
   if (!result.ok) {
     if (result.reason === "frozen") return "Saldo wallet dibekukan karena ada pinjaman jatuh tempo. Lunasi pinjaman terlebih dahulu.";
@@ -88,20 +90,22 @@ export function transferMessage(senderId: string, recipientId: string, amount: n
     if (result.reason === "limit") return "Transfer melewati batas angka yang aman.";
     return "Penyimpanan kasino belum siap.";
   }
+  onSuccess?.(amount);
   return `Transfer ${money(amount)} berhasil. Saldo kamu: ${money(result.sender.balance)}.`;
 }
 
-export function addMoneyMessage(userId: string, amount: number): string {
+export function addMoneyMessage(userId: string, amount: number, onSuccess?: (amount: number) => void): string {
   const result = addWalletMoney(userId, amount);
   if (!result.ok) {
     if (result.reason === "invalid") return transactionRange();
     if (result.reason === "limit") return "Saldo melewati batas angka yang aman.";
     return "Penyimpanan kasino belum siap.";
   }
+  onSuccess?.(amount);
   return `Berhasil menambahkan ${money(amount)}. Saldo wallet penerima: ${money(result.wallet.balance)}.`;
 }
 
-export function loanMessage(platform: string, userId: string, args: string, prefix: string, at: number = Date.now()): string {
+export function loanMessage(platform: string, userId: string, args: string, prefix: string, at: number = Date.now(), onSuccess?: (amount: number) => void): string {
   const parts = args.trim().split(/\s+/).filter(Boolean);
   const wallet = getWallet(userId);
   if (!wallet) return "Penyimpanan kasino belum siap.";
@@ -129,6 +133,7 @@ export function loanMessage(platform: string, userId: string, args: string, pref
       return "Pelunasan gagal. Periksa jumlah lalu coba lagi.";
     }
     const remaining = totalDebt(platform, userId);
+    onSuccess?.(amount);
     return `Pembayaran ${money(amount)} berhasil. Sisa hutang: ${money(remaining)}. Saldo wallet: ${money(result.walletBalance)}.${result.frozen ? " Saldo tetap dibekukan karena masih ada pinjaman jatuh tempo." : remaining === 0 ? " Semua pinjaman lunas; saldo tidak lagi dibekukan." : ""}`;
   }
 
@@ -144,10 +149,11 @@ export function loanMessage(platform: string, userId: string, args: string, pref
   const loan = result.createdLoan;
   const repay = loan?.remaining ?? amount + Math.ceil(amount / 10);
   const minutes = loan ? Math.round((loan.dueAt - at) / 60_000) : 30;
+  onSuccess?.(amount);
   return `Pinjaman ${money(amount)} berhasil. Bunga 10%: total pelunasan ${money(repay)}. Jatuh tempo sekitar ${minutes} menit. Saldo wallet: ${money(result.walletBalance)}.`;
 }
 
-export function payOffAllLoansMessage(platform: string, userId: string, at: number = Date.now()): string {
+export function payOffAllLoansMessage(platform: string, userId: string, at: number = Date.now(), onSuccess?: (amount: number) => void): string {
   const wallet = getWallet(userId);
   if (!wallet) return "Penyimpanan kasino belum siap.";
   const wasFrozen = isBalanceFrozen(userId);
@@ -166,6 +172,7 @@ export function payOffAllLoansMessage(platform: string, userId: string, at: numb
     }
     return "Pelunasan gagal. Periksa saldo lalu coba lagi.";
   }
+  onSuccess?.(debt);
   const remaining = totalDebt(platform, userId);
   if (result.frozen) {
     return `Pinjaman di platform ini sudah dilunasi (${money(debt)}). Saldo masih dibekukan karena ada pinjaman jatuh tempo lainnya. Saldo wallet: ${money(result.walletBalance)}.`;

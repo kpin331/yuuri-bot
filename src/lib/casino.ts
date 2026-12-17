@@ -44,13 +44,20 @@ export function validateCasino(game: CasinoGame, args: string, userId: string): 
   return null;
 }
 
-export function playCasino(game: CasinoGame, args: string, userId: string): string {
+export interface CasinoPlayResult {
+  message: string;
+  bet?: number;
+}
+
+export function playCasinoResult(game: CasinoGame, args: string, userId: string): CasinoPlayResult {
   const validation = validateCasino(game, args, userId);
-  if (validation) return validation;
-  if (game === "blackjack" && /^(hit|stand)$/i.test(args.trim())) return continueBlackjack(args.trim().toLowerCase(), userId);
+  if (validation) return { message: validation };
+  if (game === "blackjack" && /^(hit|stand)$/i.test(args.trim())) {
+    return { message: continueBlackjack(args.trim().toLowerCase(), userId) };
+  }
   const [betText, choice = ""] = args.trim().split(/\s+/);
   const bet = Number(betText);
-  if (!changeBalance(userId, -bet)) return "Taruhan tidak dapat diproses. Periksa saldo wallet.";
+  if (!changeBalance(userId, -bet)) return { message: "Taruhan tidak dapat diproses. Periksa saldo wallet." };
   if (game === "slot") {
     const wins = rollCasinoWin();
     const first = 1 + Math.floor(Math.random() * 5);
@@ -60,14 +67,20 @@ export function playCasino(game: CasinoGame, args: string, userId: string): stri
       : [first, next, next % 5 + 1];
     const win = reels.every((x) => x === reels[0]) ? bet * 5 : reels[0] === reels[1] || reels[1] === reels[2] ? bet * 2 : 0;
     if (win) changeBalance(userId, win);
-    return `🎰 ${reels.map((x) => ["🍒", "🍋", "🔔", "⭐", "💎"][x - 1]).join(" | ")}\n${win ? `Menang ${money(win)}!` : "Belum menang."} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`;
+    return {
+      message: `🎰 ${reels.map((x) => ["🍒", "🍋", "🔔", "⭐", "💎"][x - 1]).join(" | ")}\n${win ? `Menang ${money(win)}!` : "Belum menang."} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`,
+      bet,
+    };
   }
   if (game === "coin") {
     const chosen = choice.toLowerCase();
     const result = rollCasinoWin() ? chosen : chosen === "cara" ? "angka" : "cara";
     const win = result === choice.toLowerCase() ? bet : 0;
     if (win) changeBalance(userId, bet * 2);
-    return `🪙 Hasil: ${result}. ${win ? `Menang ${money(win)}!` : "Taruhan kalah."} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`;
+    return {
+      message: `🪙 Hasil: ${result}. ${win ? `Menang ${money(win)}!` : "Taruhan kalah."} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`,
+      bet,
+    };
   }
   if (game === "roulette") {
     const wins = rollCasinoWin();
@@ -80,13 +93,23 @@ export function playCasino(game: CasinoGame, args: string, userId: string): stri
     const color = result === 0 ? "hijau" : RED_NUMBERS.has(result) ? "merah" : "hitam";
     const payout = wins ? bet * (/^\d+$/.test(choice) ? 36 : 2) : 0;
     if (payout) changeBalance(userId, payout);
-    return `🎡 Angka ${result} (${color}). ${wins ? `Menang ${money(payout - bet)}!` : "Taruhan kalah."} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`;
+    return {
+      message: `🎡 Angka ${result} (${color}). ${wins ? `Menang ${money(payout - bet)}!` : "Taruhan kalah."} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`,
+      bet,
+    };
   }
   const state: BlackjackState = { bet, hand: [draw(), draw()], dealer: [draw(), draw()] };
   const score = total(state.hand);
-  if (score === 21) return finishBlackjack(userId, state);
+  if (score === 21) return { message: finishBlackjack(userId, state), bet };
   saveBlackjack(userId, state);
-  return `🃏 Kartu kamu: ${state.hand.map(FACE).join(", ")} (${score}). Kartu dealer: ${FACE(state.dealer[0] ?? 1)}, ?. Lanjutkan dengan .blackjack hit atau .blackjack stand.`;
+  return {
+    message: `🃏 Kartu kamu: ${state.hand.map(FACE).join(", ")} (${score}). Kartu dealer: ${FACE(state.dealer[0] ?? 1)}, ?. Lanjutkan dengan .blackjack hit atau .blackjack stand.`,
+    bet,
+  };
+}
+
+export function playCasino(game: CasinoGame, args: string, userId: string): string {
+  return playCasinoResult(game, args, userId).message;
 }
 
 function continueBlackjack(action: string, userId: string): string {

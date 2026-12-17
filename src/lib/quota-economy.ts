@@ -13,6 +13,7 @@ export function quotaPurchaseMessage(
   displayName: string | null,
   args: string,
   prefix: string,
+  onSuccess?: (amount: number) => void,
 ): string {
   const now = Date.now();
   const quota = getQuota(platform, userId, role, displayName, now);
@@ -64,6 +65,7 @@ export function quotaPurchaseMessage(
     return "Pembelian kuota gagal karena penyimpanan belum siap. Coba lagi.";
   }
 
+  onSuccess?.(result.cost);
   const updated = getQuota(platform, userId, role, displayName, now);
   return `Paket ${raw} berhasil: +${result.amount} kuota seharga ${money(result.cost)}. Kuota: ${updated.quotaLeft} / ${updated.total}. Saldo wallet: ${money(result.wallet.balance)}.`;
 }
