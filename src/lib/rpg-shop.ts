@@ -6,14 +6,14 @@ const money = (value: number): string => `Rp${value.toLocaleString("id-ID")}`;
 
 export function renderRpgShop(c: Character, prefix: string, balance: number): string {
   return [
-    `Toko RPG · Saldo kasino ${money(balance)}`,
-    `Potion: ${money(POTION_PRICE)} / botol. Cadangan ${c.storedPotions ?? 0}/${MAX_STORED_POTIONS}.`,
-    c.weapon >= 10 ? "Senjata sudah maksimum (+10)." : `Senjata +${c.weapon + 1}: ${money((c.weapon + 1) * 10_000)} + ${(c.weapon + 1) * 2} material.`,
-    c.armor >= 10 ? "Armor sudah maksimum (+10)." : `Armor +${c.armor + 1}: ${money((c.armor + 1) * 10_000)} + ${(c.armor + 1) * 2} material.`,
-    `${prefix}rpg beli potion | ${prefix}rpg beli senjata | ${prefix}rpg beli armor`,
-    "Pembelian langsung memakai saldo kasino, hanya di kota. Satu barang per command.",
-    `Upgrade memakai gold RPG: ${prefix}rpg upgrade senjata atau ${prefix}rpg upgrade armor.`,
-    "Hadiah tetap gold RPG. Tidak bisa dijual atau ditukar menjadi saldo kasino.",
+    `🏪 Toko RPG · Saldo kasino ${money(balance)}`,
+    `🧪 Potion: ${money(POTION_PRICE)} / botol. Cadangan ${c.storedPotions ?? 0}/${MAX_STORED_POTIONS}.`,
+    c.weapon >= 10 ? "🗡️ Senjata sudah maksimum (+10)." : `🗡️ Senjata +${c.weapon + 1}: ${money((c.weapon + 1) * 10_000)} + ${(c.weapon + 1) * 2} material.`,
+    c.armor >= 10 ? "🛡️ Armor sudah maksimum (+10)." : `🛡️ Armor +${c.armor + 1}: ${money((c.armor + 1) * 10_000)} + ${(c.armor + 1) * 2} material.`,
+    `🛒 ${prefix}rpg beli potion | ${prefix}rpg beli senjata | ${prefix}rpg beli armor`,
+    "🏙️ Pembelian langsung memakai saldo kasino, hanya di kota. Satu barang per command.",
+    `🔨 Upgrade memakai gold RPG: ${prefix}rpg upgrade senjata atau ${prefix}rpg upgrade armor.`,
+    "💰 Hadiah tetap gold RPG. Tidak bisa dijual atau ditukar menjadi saldo kasino.",
   ].join("\n");
 }
 

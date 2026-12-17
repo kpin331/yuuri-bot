@@ -77,6 +77,16 @@ describe("RPG progression", () => {
     assert.match(renderRpgHelp("."), /Skill: 8 mana/);
     assert.doesNotMatch(renderRpgHelp("."), /\u2014/);
   });
+
+  it("renders the compact emoji status with one-line enemies", () => {
+    const c = createCharacter("warrior");
+    assert.match(renderRpg(c, "."), /⚔️ WARRIOR/);
+
+    begin(c);
+    const text = renderRpg(c, ".");
+    assert.match(text, /❤️ HP 120\/120 · 🔷 Mana 24\/24 · 🧪 Potion 3/);
+    assert.match(text, /1\. 👹 Slime · ❤️ 38\/38 · Niat: serangan biasa/);
+  });
 });
 
 describe("RPG actions", () => {
@@ -173,6 +183,20 @@ describe("RPG actions", () => {
     assert.equal(ma.enemies[0]?.hp, 26);
   });
 
+  it("lets the cleric heal and hit twice with the skill", () => {
+    const c = createCharacter("cleric");
+    const a = begin(c);
+    a.hp = 40;
+    a.enemies = [enemy(1, 100, 0)];
+
+    const log = actRpg(c, "skill");
+    assert.match(log, /Serigala menerima 32 damage/);
+    assert.equal(a.hp, 70);
+    assert.equal(a.enemies[0]?.hp, 68);
+    assert.equal(a.mana, 34);
+    assert.match(renderRpg(c, "."), /Serigala · ❤️ 68\/100/);
+  });
+
   it("interrupts the target's action with the warrior skill", () => {
     const c = newWarrior();
     const a = begin(c);
@@ -256,9 +280,20 @@ describe("RPG actions", () => {
     assert.equal(c.materials, 0);
 
     assert.match(actRpg(c, "upgrade armor"), /Butuh 40 gold dan 2 material/);
+    assert.match(actRpg(c, "upgrade armor"), /Senjata: \+4 serangan/);
 
     begin(c);
     assert.match(actRpg(c, "upgrade senjata"), /hanya tersedia di kota/);
+  });
+
+  it("adds four attack per weapon upgrade", () => {
+    const c = newWarrior();
+    c.weapon = 1;
+    const a = begin(c);
+    a.enemies = [enemy(1, 100, 0)];
+
+    assert.match(actRpg(c, "serang"), /Serigala menerima 23 damage/);
+    assert.equal(a.enemies[0]?.hp, 77);
   });
 
   it("claims the quest reward once after a win", () => {

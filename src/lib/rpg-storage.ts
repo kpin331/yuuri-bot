@@ -1,7 +1,7 @@
 import { getDb } from "./db.js";
 import { getWallet, isBalanceFrozen } from "./casino-storage.js";
 import { prepareRpgPurchase, renderRpgShop } from "./rpg-shop.js";
-import { actRpg, CLASSES, createCharacter, renderRpg, renderRpgHelp, type Character, type Role } from "./rpg.js";
+import { actRpg, CLASSES, createCharacter, renderRpg, renderRpgHelp, ROLE_ICONS, type Character, type Role } from "./rpg.js";
 
 export function handleRpg(platform: string, userId: string, input: string, prefix: string, messageId: string): string {
   const db = getDb();
@@ -20,7 +20,7 @@ export function handleRpg(platform: string, userId: string, input: string, prefi
         character = createCharacter(parts[1] as Role);
         response = `Karakter dibuat.\n${renderRpg(character, prefix)}`;
       } else {
-        response = `Pilih class sekali saat membuat karakter:\n${Object.entries(CLASSES).map(([role, s]) => `${role}: HP ${s.hp}, mana ${s.mana}. ${s.skill}.`).join("\n")}\nKirim ${prefix}rpg buat <class>\nContoh: ${prefix}rpg buat warrior\nGold dan level RPG terpisah dari saldo serta level chat.`;
+        response = `Pilih class sekali saat membuat karakter:\n${Object.entries(CLASSES).map(([role, s]) => `${ROLE_ICONS[role as Role]} ${role}: HP ${s.hp}, mana ${s.mana}. ${s.skill}.`).join("\n")}\nKirim ${prefix}rpg buat <class>\nContoh: ${prefix}rpg buat warrior\nGold dan level RPG terpisah dari saldo serta level chat.`;
       }
     } else {
       const [action, ...args] = input.trim().toLowerCase().split(/\s+/);
