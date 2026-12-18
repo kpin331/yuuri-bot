@@ -1,5 +1,6 @@
 import { getQuota } from "../../../core/access.js";
 import { formatWait } from "../../../core/time.js";
+import { logCommandError } from "../../../lib/command-error.js";
 import { getWaStats } from "../../../lib/db.js";
 import { escapeWhatsApp } from "../../../lib/text.js";
 import { replyTo, sendText } from "../reply.js";
@@ -61,7 +62,8 @@ export const userinfoCommand: WaCommand = {
           { quoted: message.message },
         );
         return;
-      } catch {
+      } catch (error) {
+        logCommandError("whatsapp .userinfo", error);
         // Try the alternate WhatsApp identity before falling back to text.
       }
     }

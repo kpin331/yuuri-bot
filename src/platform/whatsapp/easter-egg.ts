@@ -1,3 +1,4 @@
+import { logCommandError } from "../../lib/command-error.js";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { sendVideo, type ReplyTarget } from "./reply.js";
@@ -27,6 +28,6 @@ export async function maybeSendEasterEgg(
     const video = await loadVideo();
     await sendVideo(target, video, undefined, "easter-egg-5000.mp4");
   } catch (error) {
-    console.error("Gagal mengirim video easter egg:", error);
+    logCommandError("whatsapp easter egg", error);
   }
 }

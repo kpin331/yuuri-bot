@@ -171,16 +171,16 @@ export function runtimeOptions(): RuntimeOptions {
 }
 
 function formatValue(value: unknown): string {
-  if (value instanceof Error) return redact(`${value.name}: ${value.message}`);
-  if (typeof value === "string") return redact(value);
+  if (value instanceof Error) return redactSensitiveText(`${value.name}: ${value.message}`);
+  if (typeof value === "string") return redactSensitiveText(value);
   try {
-    return redact(JSON.stringify(value) ?? String(value));
+    return redactSensitiveText(JSON.stringify(value) ?? String(value));
   } catch {
     return String(value);
   }
 }
 
-function redact(value: string): string {
+export function redactSensitiveText(value: string): string {
   return value
     .replace(/\/bot\d+:[A-Za-z0-9_-]+/g, "/bot[redacted]")
     .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
@@ -190,7 +190,7 @@ function redact(value: string): string {
 
 export function writeLog(event: string, detail: string): void {
   if (!options.log) return;
-  const line = `${new Date().toISOString()} [${event}] ${redact(detail).replace(/[\r\n]+/g, " ")}\n`;
+  const line = `${new Date().toISOString()} [${event}] ${redactSensitiveText(detail).replace(/[\r\n]+/g, " ")}\n`;
   process.stdout.write(line);
   logReady = logReady
     .then(() => appendFile(resolve(process.cwd(), "bot.log"), line, "utf8"))

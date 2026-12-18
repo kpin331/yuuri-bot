@@ -1,5 +1,6 @@
 import { normalizeMessageContent } from "@whiskeysockets/baileys";
 import { downloadMedia } from "../message.js";
+import { logCommandError } from "../../../lib/command-error.js";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { getAllowedGroups, getCommandPrefix, getDonationInfo } from "../../../lib/config.js";
@@ -218,12 +219,13 @@ async function showMenu({ message, args, role }: CommandContext): Promise<void> 
       for (const jid of targets) {
         try {
           await message.sock.sendMessage(jid, { text: changelog });
-        } catch {
+        } catch (error) {
+          logCommandError("whatsapp .menu", error);
           // Continue sending to the remaining allowlisted groups.
         }
       }
     } catch (error) {
-      console.error("Gagal membaca CHANGELOG.txt:", error);
+      logCommandError("whatsapp .menu", error);
     }
   }
 
@@ -243,7 +245,7 @@ async function showMenu({ message, args, role }: CommandContext): Promise<void> 
       }
     }
   } catch (error) {
-    console.error("Gagal mengambil foto profil untuk menu WhatsApp:", error);
+    logCommandError("whatsapp .menu", error);
   }
 
   await sendText(reply, caption);

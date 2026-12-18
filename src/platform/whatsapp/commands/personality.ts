@@ -1,4 +1,5 @@
 import { normalizeMessageContent } from "@whiskeysockets/baileys";
+import { logCommandError } from "../../../lib/command-error.js";
 import { addPersonality, listPersonalities, switchPersonality } from "../../../lib/personality.js";
 import { resetGeminiHistory } from "../../../lib/gemini-chat.js";
 import { downloadMedia } from "../message.js";
@@ -38,7 +39,7 @@ export const addPersonalityCommand: WaCommand = {
         }
         instructions = data.toString("utf8");
       } catch (error) {
-        console.error("Gagal membaca file persona WhatsApp:", error);
+        logCommandError("whatsapp add-personality", error);
         await sendText(replyTo(message), "File .md gagal dibaca. Coba kirim ulang, ya.");
         return;
       }

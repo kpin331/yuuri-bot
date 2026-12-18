@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { getCommandPrefix, isAiImageFilterEnabled } from "../../../lib/config.js";
 import { filterAiImageCandidates, sniffImageMime } from "../../../lib/ai-image.js";
 import { formatPinterestInfo, parseInfo } from "../../../lib/info.js";
@@ -87,6 +88,7 @@ export const pinCommand: WaCommand = {
         });
         await sendImageAlbum(reply, album);
       } catch (error) {
+        logCommandError("whatsapp .pin", error);
         if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Pencarian Pinterest gagal: ${reason}`);

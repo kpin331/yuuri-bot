@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { readFile } from "node:fs/promises";
 import { getCommandPrefix, getMaxDurationMinutes } from "../../../lib/config.js";
 import { exceedsUploadLimit, uploadLimitError } from "../../../lib/media.js";
@@ -34,7 +35,8 @@ async function sendFormatPrompt(message: IncomingMessage, meta: PlayMeta, note?:
         const caption = htmlToWhatsApp(buildPlayCaption(meta, "video"));
         await sendImage(reply, thumbnail.data, caption, thumbnail.fileName);
         imageSent = true;
-      } catch {
+      } catch (error) {
+        logCommandError("whatsapp .play", error);
         // Keep the text prompt available when sending the preview image fails.
       }
       if (imageSent) {
@@ -82,6 +84,7 @@ async function deliver(message: IncomingMessage, session: WaPlaySession, kind: P
         await sendVideo(reply, buffer, caption);
       }
     } catch (error) {
+      logCommandError("whatsapp .play", error);
       if (isMediaSendTimeout(error)) return false;
       const reason = error instanceof Error ? error.message : String(error);
       await sendText(reply, `Pengunduhan gagal: ${reason}`);

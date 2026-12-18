@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import {
   download,
   type Platform,
@@ -21,6 +22,7 @@ import { normalizeWaDownloadVideo, parseWaDownload } from "../../../lib/wa-downl
 async function runDownload(
   message: Parameters<WaCommand["run"]>[0]["message"],
   platform: Platform | null,
+  commandName: string,
 ): Promise<void> {
   const reply = replyTo(message);
   const quotedText = message.quoted ? extractText(message.quoted) : "";
@@ -68,6 +70,7 @@ async function runDownload(
       }
       if (!sent) return false;
     } catch (error) {
+      logCommandError(`whatsapp .${commandName}`, error);
       if (isMediaSendTimeout(error)) return false;
       const reason = error instanceof Error ? error.message : String(error);
       await sendText(reply, `Pengunduhan gagal: ${reason}`);
@@ -82,7 +85,7 @@ function makeDownloadCommand(name: string, platform: Platform | null): WaCommand
   return {
     name,
     run: async ({ message }) => {
-      await runDownload(message, platform);
+      await runDownload(message, platform, name);
     },
   };
 }

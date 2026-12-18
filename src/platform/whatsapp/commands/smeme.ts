@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseMemeText, renderMeme } from "../../../lib/meme.js";
@@ -63,6 +64,7 @@ export const smemeCommand: WaCommand = {
           media.kind === "image" ? "meme.webp" : "meme.webm",
         );
       } catch (error) {
+        logCommandError("whatsapp .smeme", error);
         if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Stiker meme tidak dapat dibuat: ${reason}`);

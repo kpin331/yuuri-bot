@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { burikPhoto, burikVideo } from "../../../lib/burik.js";
@@ -38,6 +39,7 @@ export const burikCommand: WaCommand = {
           await sendVideo(reply, result, `Video burik 640×480 8 fps (${formatBytes(result.length)}).`, fileName);
         }
       } catch (error) {
+        logCommandError("whatsapp .burik", error);
         if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Media tidak dapat diburikkan: ${reason}`);

@@ -6,6 +6,21 @@ import { createTsTestCommand } from "../src/platform/whatsapp/commands/ts-test.j
 import { handleIncoming } from "../src/platform/whatsapp/router.js";
 import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
 
+function captureWrite(stream: NodeJS.WriteStream): { output: () => string; restore: () => void } {
+  const original = stream.write;
+  let text = "";
+  stream.write = ((chunk: string | Uint8Array) => {
+    text += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+    return true;
+  }) as typeof stream.write;
+  return {
+    output: () => text,
+    restore: () => {
+      stream.write = original;
+    },
+  };
+}
+
 function makeMessage(sent: string[]): IncomingMessage {
   return {
     sock: {
@@ -50,10 +65,15 @@ describe("owner .ts-test command", () => {
     const command = createTsTestCommand(async () => {
       throw new Error("spawn gagal");
     });
-
-    await command.run({ message: makeMessage(sent), args: "", role: "owner" });
+    const stderr = captureWrite(process.stderr);
+    try {
+      await command.run({ message: makeMessage(sent), args: "", role: "owner" });
+    } finally {
+      stderr.restore();
+    }
 
     assert.deepEqual(sent, ["menjalankan tests...", "Tes gagal dijalankan: spawn gagal"]);
+    assert.match(stderr.output(), /\[COMMAND ERROR\] whatsapp \.ts-test: Error: spawn gagal/);
   });
 
   it("registers as an owner-only free command", () => {
@@ -157,5 +177,42 @@ describe("router gating for .ts-test", () => {
     await handleIncoming(message);
 
     assert.match(sent[0]?.text ?? "", /hanya dapat digunakan pemilik bot/);
+  });
+
+  it("prints a command failure to the terminal and replies with the error", async () => {
+    const command = findCommand("ts-test")!;
+    const originalRun = command.run;
+    command.run = async () => {
+      throw new Error("router boom");
+    };
+    const sent: Array<{ text?: string }> = [];
+    const message = {
+      sock: {
+        sendMessage: async (_jid: string, content: { text?: string }) => {
+          sent.push(content);
+          return {};
+        },
+      },
+      chatId: "628111@s.whatsapp.net",
+      isGroup: false,
+      senderJid: "628111@s.whatsapp.net",
+      senderAlt: null,
+      userId: "628111",
+      phone: "628111",
+      name: "Owner",
+      text: ".ts-test",
+      message: { messageTimestamp: Math.floor(Date.now() / 1000) },
+      quoted: null,
+    } as unknown as IncomingMessage;
+    const stderr = captureWrite(process.stderr);
+    try {
+      await handleIncoming(message);
+    } finally {
+      stderr.restore();
+      command.run = originalRun;
+    }
+
+    assert.match(stderr.output(), /\[COMMAND ERROR\] whatsapp \.ts-test: Error: router boom/);
+    assert.equal(sent[0]?.text ?? "", "Perintah gagal: router boom");
   });
 });

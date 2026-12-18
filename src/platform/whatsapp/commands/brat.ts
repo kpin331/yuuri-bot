@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { readFile } from "node:fs/promises";
 import {
   BRAT_PROMPT,
@@ -29,6 +30,7 @@ async function deliver(message: IncomingMessage, session: BratSession, format: B
         await sendLoopVideo(reply, buffer, undefined, "brat.mp4");
       }
     } catch (error) {
+      logCommandError("whatsapp .brat", error);
       if (isMediaSendTimeout(error)) return false;
       const reason = error instanceof Error ? error.message : String(error);
       await sendText(reply, `Gagal membuat brat: ${reason}`);

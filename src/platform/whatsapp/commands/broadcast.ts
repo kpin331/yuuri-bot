@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { getAllowedGroups } from "../../../lib/config.js";
 import { canonicalUserId } from "../identity.js";
 import { replyTo, sendText } from "../reply.js";
@@ -41,7 +42,8 @@ export const broadcastCommand: WaCommand = {
       try {
         await message.sock.sendMessage(jid, quoted ? { forward: quoted, force: true } : { text });
         sent += 1;
-      } catch {
+      } catch (error) {
+        logCommandError("whatsapp bc", error);
         failed += 1;
       }
       await wait(400);

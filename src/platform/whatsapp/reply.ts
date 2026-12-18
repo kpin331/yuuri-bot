@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import type { AnyMessageContent, WASocket, WAMessage } from "@whiskeysockets/baileys";
 import type { MediaFile } from "../../lib/media.js";
+import { logCommandError } from "../../lib/command-error.js";
 import type { IncomingMessage } from "./types.js";
 import { getMediaSendTimeoutMs } from "../../lib/config.js";
 import { archiveMediaBuffer } from "../../lib/runtime.js";
@@ -43,7 +44,8 @@ export async function withProcessingReaction(message: IncomingMessage, work: () 
   const react = async (text: string): Promise<void> => {
     const key = message.message.key;
     if (key?.id) {
-      await message.sock.sendMessage(message.chatId, { react: { text, key } }).catch(() => undefined);
+      await message.sock.sendMessage(message.chatId, { react: { text, key } })
+        .catch((error) => logCommandError("whatsapp reaksi", error));
     }
   };
 
@@ -92,7 +94,8 @@ export function withMediaTimeout<T>(
     let settled = false;
     const timer = setTimeout(() => {
       settled = true;
-      void sendText(target, MEDIA_SEND_TIMEOUT_MESSAGE).catch(() => undefined);
+      void sendText(target, MEDIA_SEND_TIMEOUT_MESSAGE)
+        .catch((error) => logCommandError("whatsapp balas timeout", error));
       reject(new MediaSendTimeoutError());
     }, timeoutMs);
     work.then(

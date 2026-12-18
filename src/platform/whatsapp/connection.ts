@@ -8,6 +8,7 @@ import {
 } from "@whiskeysockets/baileys";
 import qrcode from "qrcode-terminal";
 import { getPairingNumber, getWaAuthDir } from "../../lib/config.js";
+import { logCommandError } from "../../lib/command-error.js";
 import { lookupHost, runtimeOptions, trackRuntimeTelemetry, writeLog } from "../../lib/runtime.js";
 import { installSoundStickerDecoder } from "./sound-sticker.js";
 import { extractIncoming } from "./message.js";
@@ -70,7 +71,7 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
       try {
         await options.onIncoming(message);
       } catch (error) {
-        console.error("Penanganan pesan WhatsApp gagal:", error);
+        logCommandError("whatsapp pesan", error);
       }
     }
   };
@@ -115,7 +116,7 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
             const message = extractIncoming(sock, raw);
             if (message) incoming.push(message);
           } catch (error) {
-            console.error("Pesan WhatsApp gagal dibaca:", error);
+            logCommandError("whatsapp baca pesan", error);
           }
         }
         if (incoming.length > 0) void handleMessages(incoming);
@@ -162,13 +163,13 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
               console.log(`Kode penautan WhatsApp untuk ${pairingNumber}: ${code}`);
             })
             .catch((error) => {
-              console.error("Permintaan kode penautan gagal:", error);
+              logCommandError("whatsapp kode penautan", error);
             });
         }, 3000);
       }
     })()
       .catch((error) => {
-        console.error("Koneksi WhatsApp gagal:", error);
+        logCommandError("whatsapp koneksi", error);
         if (!stopped) scheduleReconnect();
       })
       .finally(() => {

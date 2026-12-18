@@ -33,6 +33,7 @@ import { runWhatsAppAiReply } from "./ai-reply.js";
 import { findCatalogSticker, whatsappStickerId } from "../../lib/sticker-catalog.js";
 import { runOwnerToggle, runToggle } from "./commands/toggle.js";
 import { normalizeMessageContent } from "@whiskeysockets/baileys";
+import { logCommandError } from "../../lib/command-error.js";
 import { runtimeOptions, writeLog } from "../../lib/runtime.js";
 import { isMediaSendTimeout, replyTo, sendText, wasSentByBot } from "./reply.js";
 import type { IncomingMessage } from "./types.js";
@@ -118,7 +119,7 @@ async function handleWhatsAppImage(message: IncomingMessage, prompt: string): Pr
       { image: { mimeType: imageMessage.mimetype || "image/jpeg", data } },
     );
   } catch (error) {
-    console.error("Gagal mengunduh gambar WhatsApp untuk AI:", error);
+    logCommandError("whatsapp gambar AI", error);
     await sendText(replyTo(message), "Mommy gagal membuka gambarnya. Coba kirim ulang, ya?");
   }
 }
@@ -152,7 +153,7 @@ async function isGroupAdmin(message: IncomingMessage): Promise<boolean> {
       }
     }
   } catch (error) {
-    console.error("Gagal mengambil metadata grup WhatsApp:", error);
+    logCommandError("whatsapp metadata grup", error);
   }
 
   groupAdminCache.set(key, { value, expires: now + GROUP_ADMIN_CACHE_MS });
@@ -220,7 +221,7 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
     if (message.isGroup && messageKey.id) {
       await message.sock.sendMessage(message.chatId, {
         delete: { ...messageKey, participant: message.senderJid, fromMe: false },
-      }).catch(() => undefined);
+      }).catch((error) => logCommandError("whatsapp hapus pesan banned", error));
     }
     return;
   }
@@ -341,7 +342,7 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
         command: parsed.name,
       });
     } catch (error) {
-      console.error("Gagal mencatat aktivitas WhatsApp:", error);
+      logCommandError("whatsapp aktivitas", error);
     }
   }
 
@@ -462,12 +463,12 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
     writeLog("COMMAND", `whatsapp ${parsed.prefix}${parsed.name} status=success`);
   } catch (error) {
     writeLog("ERROR", `whatsapp ${parsed.prefix}${command.name} status=failed`);
-    console.error(`Perintah WhatsApp .${command.name} gagal:`, error);
+    logCommandError(`whatsapp ${parsed.prefix}${command.name}`, error);
     if (!isMediaSendTimeout(error)) {
       await sendText(
         reply,
         `Perintah gagal: ${error instanceof Error ? error.message : String(error)}`,
-      ).catch(() => undefined);
+      ).catch((sendError) => logCommandError(`whatsapp ${parsed.prefix}${command.name} balasan`, sendError));
     }
   }
 
@@ -493,7 +494,8 @@ async function isWhatsAppBotGroupAdmin(message: IncomingMessage): Promise<boolea
       return ids.some((id) => botIds.includes(id)) &&
         (participant.admin === "admin" || participant.admin === "superadmin");
     });
-  } catch {
+  } catch (error) {
+    logCommandError("whatsapp cek admin grup", error);
     return false;
   }
 }

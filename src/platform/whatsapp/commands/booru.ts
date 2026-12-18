@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { getCommandPrefix, isAiImageFilterEnabled } from "../../../lib/config.js";
 import { filterAiImageCandidates, sniffImageMime } from "../../../lib/ai-image.js";
 import {
@@ -111,6 +112,7 @@ function makeBooruCommand(source: BooruSource): WaCommand {
           await sendImageAlbum(reply, album);
           return;
         } catch (error) {
+          logCommandError(`whatsapp .${source}`, error);
           if (isMediaSendTimeout(error)) return false;
           const reason = error instanceof Error ? error.message : String(error);
           await sendText(reply, `Pencarian ${label} gagal: ${reason}`);

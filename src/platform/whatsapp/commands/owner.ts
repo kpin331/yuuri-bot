@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { getOwnerNumbers } from "../../../lib/config.js";
 import { replyTo, sendContacts, sendImage } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
@@ -45,7 +46,7 @@ async function sendOriginalOwnerPhoto(message: IncomingMessage): Promise<void> {
     if (!response.ok) return;
     await sendImage(replyTo(message), Buffer.from(await response.arrayBuffer()), ORIGINAL_OWNER.note);
   } catch (error) {
-    console.error("Gagal mengirim foto profil pemilik asli:", error);
+    logCommandError("whatsapp .owner", error);
   }
 }
 

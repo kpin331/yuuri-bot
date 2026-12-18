@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { formatTestReport, runTestSuite, type TestRunResult } from "../../../lib/test-runner.js";
 import { splitStatusMessage } from "../../../lib/system-status.js";
 import { replyTo, sendText } from "../reply.js";
@@ -19,6 +20,7 @@ export function createTsTestCommand(run: TestRun = runTestSuite): WaCommand {
           await sendText(reply, chunk);
         }
       } catch (error) {
+        logCommandError("whatsapp .ts-test", error);
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Tes gagal dijalankan: ${reason}`);
       }

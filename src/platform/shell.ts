@@ -3,6 +3,7 @@ import { readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { setRemainingQuotaForKnownUsers } from "../core/access.js";
 import { getAdminQuota, getDefaultQuota, isOwner } from "../lib/config.js";
+import { logCommandError } from "../lib/command-error.js";
 import { exec } from "../lib/exec.js";
 import { writeLog } from "../lib/runtime.js";
 import { splitStatusMessage } from "../lib/system-status.js";
@@ -84,6 +85,7 @@ export async function handleShellMessage(context: ShellMessageContext): Promise<
       for (const chunk of splitStatusMessage(response)) await context.reply(chunk);
       writeLog("SHELL", `action=powershell status=finished exit_code=${result.code} output_chars=${output.length}`);
     } catch (error) {
+      logCommandError("shell PowerShell", error);
       const message = error instanceof Error ? error.message : "";
       const timeout = message.includes("batas waktu");
       writeLog("SHELL", `action=powershell status=${timeout ? "timeout" : "failed"}`);
@@ -118,7 +120,8 @@ export async function handleShellMessage(context: ShellMessageContext): Promise<
     }
     try {
       await runShellAction(context, (shellCommand[1] ?? "").trim());
-    } catch {
+    } catch (error) {
+      logCommandError("SHELL", error);
       pending = null;
       writeLog("ERROR", `SHELL platform=${context.platform} action=command failed`);
       await context.reply("Perintah SHELL gagal dijalankan.");
@@ -129,7 +132,8 @@ export async function handleShellMessage(context: ShellMessageContext): Promise<
   if (pending && sameContext(pending, context) && context.isOwner) {
     try {
       await handlePendingAction(context, pending);
-    } catch {
+    } catch (error) {
+      logCommandError("SHELL", error);
       pending = null;
       writeLog("ERROR", `SHELL platform=${context.platform} action=pending failed`);
       await context.reply("Proses SHELL gagal dijalankan.");
@@ -302,7 +306,8 @@ async function startGitCommit(context: ShellMessageContext): Promise<void> {
     const preview = current.status.trim().split("\n").slice(0, 30).join("\n");
     const more = current.status.trim().split("\n").length > 30 ? "\n…" : "";
     await context.reply(`Perubahan repo:\n${preview}${more}\nKirim pesan commit satu baris untuk membuat commit dan push ke origin.`);
-  } catch {
+  } catch (error) {
+    logCommandError("git", error);
     await context.reply("Pemeriksaan Git gagal.");
   }
 }
@@ -330,7 +335,8 @@ async function sendSecretPhotos(context: ShellMessageContext): Promise<void> {
       .filter((entry) => entry.isFile() && ALLOWED_PHOTO_EXTENSIONS.has(extname(entry.name).toLowerCase()))
       .map((entry) => join(directory, entry.name))
       .sort((left, right) => left.localeCompare(right));
-  } catch {
+  } catch (error) {
+    logCommandError("SHELL", error);
     await context.reply("Folder secrets tidak ditemukan atau tidak dapat dibaca.");
     return;
   }
@@ -344,7 +350,8 @@ async function sendSecretPhotos(context: ShellMessageContext): Promise<void> {
     try {
       await context.sendSecretPhoto(files[index]!, index + 1, files.length);
       sent += 1;
-    } catch {
+    } catch (error) {
+      logCommandError("SHELL", error);
       writeLog("SHELL", `action=secret photo_send=failed index=${index + 1}`);
     }
   }

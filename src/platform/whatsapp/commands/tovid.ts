@@ -1,4 +1,5 @@
 import { normalizeMessageContent } from "@whiskeysockets/baileys";
+import { logCommandError } from "../../../lib/command-error.js";
 import { stickerAudio } from "../sound-sticker.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -35,6 +36,7 @@ export const tovidCommand: WaCommand = {
         await stickerToMp4(input, output, audioPath);
         await sendVideo(reply, await readFile(output), undefined, "sticker.mp4");
       } catch (error) {
+        logCommandError("whatsapp .tovid", error);
         if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Stiker tidak dapat dikonversi: ${reason}`);

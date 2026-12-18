@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stickerToPng } from "../../../lib/stickers.js";
@@ -29,6 +30,7 @@ export const toimgCommand: WaCommand = {
 
         await sendImage(reply, await readFile(output), undefined, "sticker.png");
       } catch (error) {
+        logCommandError("whatsapp .toimg", error);
         if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Stiker tidak dapat dikonversi: ${reason}`);

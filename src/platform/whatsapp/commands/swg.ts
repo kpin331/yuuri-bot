@@ -1,4 +1,5 @@
 import type { AnyMessageContent, WAMessage, WASocket } from "@whiskeysockets/baileys";
+import { logCommandError } from "../../../lib/command-error.js";
 import { isPnJid } from "../identity.js";
 import { downloadMedia, isStickerMessage, mediaSourceOf } from "../message.js";
 import { isMediaSendTimeout, replyTo, sendText, withMediaTimeout, withProcessingReaction } from "../reply.js";
@@ -85,6 +86,7 @@ export async function postStatus(
       await withMediaTimeout(reply, message.sock.sendMessage(STATUS_JID, content, { statusJidList: audience }));
       await sendText(reply, "Status sudah dikirim ke anggota grup.");
     } catch (error) {
+      logCommandError("whatsapp .swg", error);
       if (isMediaSendTimeout(error)) return false;
       const reason = error instanceof Error ? error.message : String(error);
       await sendText(reply, `Status tidak dapat dikirim: ${reason}`);

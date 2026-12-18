@@ -1,6 +1,7 @@
 import { checkRateLimit, consumeQuota, getQuota } from "../../core/access.js";
 import type { Role } from "../../core/access.js";
 import { formatWait } from "../../core/time.js";
+import { logCommandError } from "../../lib/command-error.js";
 import { generateGeminiReply, geminiChatErrorMessage, type GeminiImage } from "../../lib/gemini-chat.js";
 import { getStickerForName, getStickerOptions } from "../../lib/sticker-catalog.js";
 import { replyTo, sendSticker, sendText } from "./reply.js";
@@ -47,9 +48,13 @@ export async function runWhatsAppAiReply(
     await sendText(reply, response.text);
     if (response.stickerName) {
       const sticker = getStickerForName("whatsapp", response.stickerName);
-      if (sticker?.stickerData) await sendSticker(reply, Buffer.from(sticker.stickerData)).catch(() => undefined);
+      if (sticker?.stickerData) {
+        await sendSticker(reply, Buffer.from(sticker.stickerData))
+          .catch((error) => logCommandError("whatsapp AI sticker", error));
+      }
     }
   } catch (error) {
+    logCommandError("whatsapp AI", error);
     await sendText(reply, geminiChatErrorMessage(error));
   }
 }

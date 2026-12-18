@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { addStickerExif, makeAnimatedSticker, makeSoundSticker, makeStaticSticker } from "../../../lib/stickers.js";
@@ -51,6 +52,7 @@ async function createSticker(message: IncomingMessage, withSound: boolean): Prom
       const sticker = addStickerExif(await readFile(output), metadata);
       await sendSticker(reply, sticker, media.kind === "image" ? "sticker.webp" : "sticker.webm");
     } catch (error) {
+      logCommandError(withSound ? "whatsapp .ss" : "whatsapp .s", error);
       if (isMediaSendTimeout(error)) return false;
       const reason = error instanceof Error ? error.message : String(error);
       await sendText(reply, `Stiker tidak dapat dibuat: ${reason}`);

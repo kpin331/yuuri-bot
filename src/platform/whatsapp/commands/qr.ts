@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { decodeQr, generateQr } from "../../../lib/qr.js";
@@ -20,6 +21,7 @@ export const qrCommand: WaCommand = {
           const image = await generateQr(raw);
           await sendImage(reply, image, undefined, "qr.png");
         } catch (error) {
+          logCommandError("whatsapp .qr", error);
           if (isMediaSendTimeout(error)) return false;
           const reason = error instanceof Error ? error.message : String(error);
           await sendText(reply, `QR tidak bisa dibuat: ${reason}`);
@@ -48,6 +50,7 @@ export const qrCommand: WaCommand = {
         }
         await sendText(reply, `Isi QR:\n${decoded}`);
       } catch (error) {
+        logCommandError("whatsapp .qr", error);
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `QR tidak bisa dibaca: ${reason}`);
         return false;

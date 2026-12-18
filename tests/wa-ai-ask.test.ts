@@ -114,10 +114,22 @@ describe("WhatsApp .aiask", () => {
     process.env.DEFAULT_QUOTA = "1";
     globalThis.fetch = (async () => new Response("boom", { status: 500 })) as typeof fetch;
     const { message, sent } = makeMessage(".aiask halo");
+    const originalWrite = process.stderr.write;
+    let stderr = "";
+    process.stderr.write = ((chunk: string | Uint8Array) => {
+      stderr += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+      return true;
+    }) as typeof process.stderr.write;
 
-    await aiAskCommand.run({ message, args: "halo", role: "member" });
+    try {
+      await aiAskCommand.run({ message, args: "halo", role: "member" });
+    } finally {
+      process.stderr.write = originalWrite;
+    }
 
     assert.equal(sent[0] ?? "", "AI tidak menjawab. ERR: (boom)");
     assert.equal(getQuota("whatsapp", "222", "member", "Tester").quotaLeft, 1);
+    assert.match(stderr, /\[COMMAND ERROR\] whatsapp AI: GeminiChatError: unavailable/);
+    assert.match(stderr, /detail=boom/);
   });
 });

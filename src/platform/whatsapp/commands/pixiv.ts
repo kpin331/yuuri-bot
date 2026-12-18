@@ -1,3 +1,4 @@
+import { logCommandError } from "../../../lib/command-error.js";
 import { getCommandPrefix, getPixivRefreshToken, isAiImageFilterEnabled } from "../../../lib/config.js";
 import { formatInfo } from "../../../lib/info.js";
 import { classifyAiImageWithCache, detectAiImageMetadata, sniffImageMime } from "../../../lib/ai-image.js";
@@ -94,6 +95,7 @@ export const pixivCommand: WaCommand = {
             buffer = downloaded;
             break;
           } catch (error) {
+            logCommandError("whatsapp .pixiv", error);
             downloadError = error;
           }
         }
@@ -122,6 +124,7 @@ export const pixivCommand: WaCommand = {
 
         await sendImage(reply, buffer, caption ? htmlToWhatsApp(caption) : undefined);
       } catch (error) {
+        logCommandError("whatsapp .pixiv", error);
         if (isMediaSendTimeout(error)) return false;
         const reason = error instanceof Error ? error.message : String(error);
         await sendText(reply, `Pencarian Pixiv gagal: ${reason}`);
