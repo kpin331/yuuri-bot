@@ -13,7 +13,7 @@ Jawab hanya dengan JSON: {"verdict":"ai|human|uncertain","reason":"alasan singka
 Gunakan "human" untuk foto asli, lukisan, atau ilustrasi buatan manusia. Gunakan "uncertain" hanya jika bukti tidak cukup.`;
 
 type FetchLike = typeof fetch;
-type ProviderName = "Gemini" | "Nemotron";
+type ProviderName = "Nemotron";
 type Verdict = "ai" | "human" | "uncertain";
 
 export interface AiImageClassification {
@@ -109,56 +109,6 @@ function parseClassification(raw: string, provider: ProviderName): AiImageClassi
   return { verdict, provider, reason: reason || null };
 }
 
-async function classifyWithGemini(
-  apiKey: string,
-  buffer: Buffer,
-  mimeType: string,
-  fetchImpl: FetchLike,
-): Promise<AiImageClassification> {
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
-  const response = await fetchImpl(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        contents: [{
-          role: "user",
-          parts: [
-            { text: VISION_PROMPT },
-            { inlineData: { mimeType, data: buffer.toString("base64") } },
-          ],
-        }],
-        generationConfig: {
-          maxOutputTokens: 160,
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: "OBJECT",
-            properties: {
-              verdict: { type: "STRING", enum: ["ai", "human", "uncertain"] },
-              reason: { type: "STRING" },
-            },
-            required: ["verdict", "reason"],
-            propertyOrdering: ["verdict", "reason"],
-          },
-        },
-      }),
-      signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
-    },
-  );
-  if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
-
-  const data = await response.json() as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
-  };
-  // Some Gemini models prepend thought parts; only the answer belongs to the JSON.
-  const text = data.candidates?.[0]?.content?.parts
-    ?.filter((part) => part.thought !== true)
-    .map((part) => part.text ?? "")
-    .join("") ?? "";
-  return parseClassification(text, "Gemini");
-}
-
 async function classifyWithOpenRouter(
   apiKey: string,
   buffer: Buffer,
@@ -213,22 +163,12 @@ export async function classifyAiImage(
 ): Promise<AiImageClassification | null> {
   if (buffer.length === 0 || buffer.length > MAX_IMAGE_BYTES) return null;
 
-  // Gemini first, then the free OpenRouter vision model.
-  const geminiKey = process.env.GEMINI_API?.trim();
-  if (geminiKey) {
-    try {
-      return await classifyWithGemini(geminiKey, buffer, mimeType, fetchImpl);
-    } catch {
-      // Fall through to OpenRouter.
-    }
-  }
-
   const openRouterKey = process.env.OPENROUTER_API?.trim();
   if (openRouterKey) {
     try {
       return await classifyWithOpenRouter(openRouterKey, buffer, mimeType, fetchImpl);
     } catch {
-      // Both providers are unavailable.
+      // OpenRouter is unavailable.
     }
   }
 

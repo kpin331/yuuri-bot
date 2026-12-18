@@ -30,7 +30,7 @@ import { menuCommand } from "./commands/menu.js";
 import { maybeHandlePlayReply, playStore } from "./commands/play.js";
 import { maybeHandleWordleReply } from "./commands/wordle.js";
 import { runWhatsAppAiReply } from "./ai-reply.js";
-import { findCatalogSticker, requestStickerExplanation, whatsappStickerId } from "../../lib/sticker-catalog.js";
+import { findCatalogSticker, whatsappStickerId } from "../../lib/sticker-catalog.js";
 import { runOwnerToggle, runToggle } from "./commands/toggle.js";
 import { normalizeMessageContent } from "@whiskeysockets/baileys";
 import { runtimeOptions, writeLog } from "../../lib/runtime.js";
@@ -93,17 +93,7 @@ async function handleWhatsAppSticker(message: IncomingMessage): Promise<void> {
     stickerId = whatsappStickerId(message.message, stickerData);
   }
   const entry = stickerId ? findCatalogSticker("whatsapp", stickerId) : null;
-  if (!entry) {
-    const rate = checkRateLimit("whatsapp", message.userId);
-    const reply = replyTo(message);
-    if (!rate.allowed) {
-      await sendText(reply, `Terlalu banyak permintaan. Coba lagi dalam ${formatWait(rate.retryAfterSeconds)}.`);
-      return;
-    }
-    requestStickerExplanation("whatsapp", message.chatId, message.userId);
-    await sendText(reply, "Stiker ini belum Mommy kenal. Jelasin artinya dong, biar Mommy bisa nanggepin dengan benar?");
-    return;
-  }
+  if (!entry) return;
 
   await runWhatsAppAiReply(
     message,

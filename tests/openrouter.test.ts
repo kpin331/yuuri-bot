@@ -6,13 +6,11 @@ const fetchBefore = globalThis.fetch;
 const envBefore = { ...process.env };
 
 beforeEach(() => {
-  process.env.AI_PROVIDER = "openrouter";
   process.env.OPENROUTER_API = "test-key";
-  delete process.env.GEMINI_API;
   delete process.env.OPENROUTER_MODEL;
 });
 afterEach(() => {
-  for (const key of ["AI_PROVIDER", "OPENROUTER_API", "OPENROUTER_MODEL", "GEMINI_API"]) {
+  for (const key of ["OPENROUTER_API", "OPENROUTER_MODEL"]) {
     if (envBefore[key] === undefined) delete process.env[key];
     else process.env[key] = envBefore[key];
   }
@@ -43,13 +41,10 @@ it("sends images, persona and conversation history to free Nemotron", async () =
   assert.equal(requests[2]?.messages.length, 2);
 });
 
-it("handles invalid configuration, quota, timeout and malformed replies without fallback", async () => {
+it("handles missing keys, quota, timeout and malformed replies", async () => {
   const chat = () => generateGeminiReply("telegram", "router-error", "hai");
   let calls = 0;
   globalThis.fetch = async () => { calls++; return new Response(null, { status: 429 }); };
-  process.env.AI_PROVIDER = "typo";
-  await assert.rejects(chat(), { kind: "not-configured" });
-  process.env.AI_PROVIDER = "openrouter";
   delete process.env.OPENROUTER_API;
   await assert.rejects(chat(), { kind: "not-configured" });
   assert.equal(calls, 0);

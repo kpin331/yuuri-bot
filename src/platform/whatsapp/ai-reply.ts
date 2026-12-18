@@ -2,7 +2,7 @@ import { checkRateLimit, consumeQuota, getQuota } from "../../core/access.js";
 import type { Role } from "../../core/access.js";
 import { formatWait } from "../../core/time.js";
 import { generateGeminiReply, geminiChatErrorMessage, type GeminiImage } from "../../lib/gemini-chat.js";
-import { consumeStickerExplanation, getStickerForName, getStickerOptions } from "../../lib/sticker-catalog.js";
+import { getStickerForName, getStickerOptions } from "../../lib/sticker-catalog.js";
 import { replyTo, sendSticker, sendText } from "./reply.js";
 import type { IncomingMessage } from "./types.js";
 
@@ -10,8 +10,6 @@ export interface AiReplyOptions {
   image?: GeminiImage;
   /** The router already spent a rate-limit slot before running the command. */
   skipRateLimit?: boolean;
-  /** A direct command prompt is unrelated to a sticker the user is explaining. */
-  skipStickerContext?: boolean;
 }
 
 export async function runWhatsAppAiReply(
@@ -34,17 +32,11 @@ export async function runWhatsAppAiReply(
     }
   }
 
-  const pending = options.skipStickerContext
-    ? null
-    : consumeStickerExplanation("whatsapp", message.chatId, message.userId);
-  const contextualPrompt = pending
-    ? `Konteks: pengguna baru saja menjelaskan arti stiker yang belum dikenal. Gunakan penjelasan ini sekali saja.\nPenjelasan pengguna: ${prompt}`
-    : prompt;
   try {
     const response = await generateGeminiReply(
       "whatsapp",
       message.userId,
-      contextualPrompt,
+      prompt,
       message.chatId,
       role === "owner",
       getStickerOptions("whatsapp"),

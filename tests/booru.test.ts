@@ -26,9 +26,7 @@ const ENV_KEYS = [
   "DANBOORU_USERNAME",
   "DANBOORU_API_KEY",
   "AI_IMAGE_FILTER",
-  "GEMINI_API",
   "OPENROUTER_API",
-  "GEMINI_MODEL",
   "AI_IMAGE_FILTER_MODEL",
 ] as const;
 
@@ -352,7 +350,7 @@ describe("WhatsApp booru commands", () => {
 
   it("filters out AI images without announcing it in chat", async () => {
     process.env.AI_IMAGE_FILTER = "on";
-    process.env.GEMINI_API = "test-key";
+    process.env.OPENROUTER_API = "test-key";
     let visionCalls = 0;
     globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
       const url = urlOf(input);
@@ -365,10 +363,10 @@ describe("WhatsApp booru commands", () => {
           })),
         }), { status: 200 });
       }
-      if (url.hostname === "generativelanguage.googleapis.com") {
+      if (url.hostname === "openrouter.ai") {
         visionCalls += 1;
         return new Response(JSON.stringify({
-          candidates: [{ content: { parts: [{ text: '{"verdict":"ai","reason":"uji"}' }] } }],
+          choices: [{ message: { content: '{"verdict":"ai","reason":"uji"}' } }],
         }), { status: 200 });
       }
       return imageResponse();

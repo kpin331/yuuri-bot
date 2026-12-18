@@ -15,7 +15,6 @@ const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0
 const savedEnv = {
   gemini: process.env.GEMINI_API,
   openrouter: process.env.OPENROUTER_API,
-  geminiModel: process.env.GEMINI_MODEL,
   filterModel: process.env.AI_IMAGE_FILTER_MODEL,
   filter: process.env.AI_IMAGE_FILTER,
 };
@@ -62,9 +61,9 @@ function jpegWithApp1(payload: string): Buffer {
   ]);
 }
 
-function geminiVerdict(verdict: string): Response {
+function openRouterVerdict(verdict: string): Response {
   return jsonResponse({
-    candidates: [{ content: { parts: [{ text: JSON.stringify({ verdict, reason: "uji" }) }] } }],
+    choices: [{ message: { content: JSON.stringify({ verdict, reason: "uji" }) } }],
   });
 }
 
@@ -72,7 +71,6 @@ beforeEach(() => {
   clearAiImageCache();
   delete process.env.GEMINI_API;
   delete process.env.OPENROUTER_API;
-  delete process.env.GEMINI_MODEL;
   delete process.env.AI_IMAGE_FILTER_MODEL;
   delete process.env.AI_IMAGE_FILTER;
 });
@@ -80,7 +78,6 @@ beforeEach(() => {
 afterEach(() => {
   restoreEnv("GEMINI_API", savedEnv.gemini);
   restoreEnv("OPENROUTER_API", savedEnv.openrouter);
-  restoreEnv("GEMINI_MODEL", savedEnv.geminiModel);
   restoreEnv("AI_IMAGE_FILTER_MODEL", savedEnv.filterModel);
   restoreEnv("AI_IMAGE_FILTER", savedEnv.filter);
   clearAiImageCache();
@@ -130,47 +127,36 @@ describe("AI image metadata", () => {
   });
 });
 
-describe("AI image provider chain", () => {
-  it("uses Gemini first", async () => {
-    process.env.GEMINI_API = "gemini-key";
-    const calls: string[] = [];
-    const fakeFetch = (async (input: unknown) => {
-      calls.push(String(input));
-      return geminiVerdict("human");
-    }) as typeof fetch;
-
-    const result = await classifyAiImage(Buffer.from("image"), "image/png", fakeFetch);
-
-    assert.equal(result?.provider, "Gemini");
-    assert.equal(result?.verdict, "human");
-    assert.equal(calls.length, 1);
-    assert.match(calls[0] ?? "", /generativelanguage\.googleapis\.com/);
-  });
-
-  it("falls back to Nemotron when Gemini is rate limited", async () => {
-    process.env.GEMINI_API = "gemini-key";
+describe("AI image provider", () => {
+  it("uses OpenRouter when configured", async () => {
     process.env.OPENROUTER_API = "openrouter-key";
     const calls: string[] = [];
     const fakeFetch = (async (input: unknown) => {
-      const url = String(input);
-      calls.push(url);
-      if (url.includes("generativelanguage")) return new Response("quota", { status: 429 });
-      return jsonResponse({
-        choices: [{ message: { content: '{"verdict":"ai","reason":"tangan tidak wajar"}' } }],
-      });
+      calls.push(String(input));
+      return openRouterVerdict("human");
     }) as typeof fetch;
 
     const result = await classifyAiImage(Buffer.from("image"), "image/png", fakeFetch);
 
     assert.equal(result?.provider, "Nemotron");
-    assert.equal(result?.verdict, "ai");
-    assert.equal(result?.reason, "tangan tidak wajar");
-    assert.equal(calls.length, 2);
-    assert.match(calls[1] ?? "", /openrouter\.ai/);
+    assert.equal(result?.verdict, "human");
+    assert.equal(calls.length, 1);
+    assert.match(calls[0] ?? "", /openrouter\.ai/);
   });
 
-  it("returns null when both providers fail", async () => {
+  it("ignores GEMINI_API when OPENROUTER_API is missing", async () => {
     process.env.GEMINI_API = "gemini-key";
+    let called = false;
+    const fakeFetch = (async () => {
+      called = true;
+      return new Response();
+    }) as typeof fetch;
+
+    assert.equal(await classifyAiImage(Buffer.from("image"), "image/png", fakeFetch), null);
+    assert.equal(called, false);
+  });
+
+  it("returns null when OpenRouter fails", async () => {
     process.env.OPENROUTER_API = "openrouter-key";
     const fakeFetch = (async () => new Response("down", { status: 503 })) as typeof fetch;
 
@@ -182,11 +168,11 @@ describe("AI image provider chain", () => {
   });
 
   it("caches a verdict for the same image key", async () => {
-    process.env.GEMINI_API = "gemini-key";
+    process.env.OPENROUTER_API = "openrouter-key";
     let calls = 0;
     const fakeFetch = (async () => {
       calls += 1;
-      return geminiVerdict("human");
+      return openRouterVerdict("human");
     }) as typeof fetch;
 
     const first = await classifyAiImageWithCache("pinterest:1", Buffer.from("image"), "image/png", fakeFetch);
@@ -207,11 +193,11 @@ describe("AI image provider chain", () => {
 
 describe("AI image candidate filter", () => {
   it("rejects metadata signals before calling a vision model", async () => {
-    process.env.GEMINI_API = "gemini-key";
+    process.env.OPENROUTER_API = "openrouter-key";
     let calls = 0;
     const fakeFetch = (async () => {
       calls += 1;
-      return geminiVerdict("human");
+      return openRouterVerdict("human");
     }) as typeof fetch;
 
     const result = await filterAiImageCandidates([
@@ -242,8 +228,8 @@ describe("AI image candidate filter", () => {
   });
 
   it("rejects a candidate when the vision model says it is AI", async () => {
-    process.env.GEMINI_API = "gemini-key";
-    const fakeFetch = (async () => geminiVerdict("ai")) as typeof fetch;
+    process.env.OPENROUTER_API = "openrouter-key";
+    const fakeFetch = (async () => openRouterVerdict("ai")) as typeof fetch;
 
     const result = await filterAiImageCandidates([
       { key: "clean", buffer: pngWithText("Software", "Adobe Photoshop"), value: "clean" },
@@ -255,7 +241,7 @@ describe("AI image candidate filter", () => {
     assert.equal(result.degraded, false);
   });
 
-  it("keeps metadata-clean images when both providers are unavailable", async () => {
+  it("keeps metadata-clean images when OpenRouter is unavailable", async () => {
     const result = await filterAiImageCandidates([
       { key: "clean", buffer: pngWithText("Software", "Adobe Photoshop"), value: "clean" },
       { key: "ai", buffer: pngWithText("Comment", "Made with Midjourney"), value: "ai" },

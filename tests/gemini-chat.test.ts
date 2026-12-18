@@ -6,57 +6,67 @@ import {
   geminiChatErrorMessage,
 } from "../src/lib/gemini-chat.js";
 
-const originalApi = process.env.GEMINI_API;
-const originalModel = process.env.GEMINI_MODEL;
+const originalApi = process.env.OPENROUTER_API;
+const originalModel = process.env.OPENROUTER_MODEL;
+const originalGeminiApi = process.env.GEMINI_API;
 const originalFetch = globalThis.fetch;
 
 afterEach(() => {
-  if (originalApi === undefined) delete process.env.GEMINI_API;
-  else process.env.GEMINI_API = originalApi;
-  if (originalModel === undefined) delete process.env.GEMINI_MODEL;
-  else process.env.GEMINI_MODEL = originalModel;
+  if (originalApi === undefined) delete process.env.OPENROUTER_API;
+  else process.env.OPENROUTER_API = originalApi;
+  if (originalModel === undefined) delete process.env.OPENROUTER_MODEL;
+  else process.env.OPENROUTER_MODEL = originalModel;
+  if (originalGeminiApi === undefined) delete process.env.GEMINI_API;
+  else process.env.GEMINI_API = originalGeminiApi;
   globalThis.fetch = originalFetch;
 });
 
-describe("Gemini chat service", () => {
+function openRouterReply(reply: string): Response {
+  return new Response(JSON.stringify({
+    choices: [{ message: { content: JSON.stringify({ reply, stickerName: "" }) } }],
+  }), { status: 200, headers: { "content-type": "application/json" } });
+}
+
+describe("OpenRouter chat service", () => {
   it("sends the key in a header and includes short context for the same platform user", async () => {
-    process.env.GEMINI_API = "test-secret";
-    delete process.env.GEMINI_MODEL;
+    process.env.OPENROUTER_API = "test-secret";
+    delete process.env.OPENROUTER_MODEL;
     const requests: Array<{ url: string; init?: RequestInit }> = [];
     globalThis.fetch = (async (input, init) => {
       requests.push({ url: String(input), init });
-      const requestNumber = requests.length;
-      return new Response(JSON.stringify({
-        candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: `jawaban-${requestNumber}`, stickerName: "" }) }] } }],
-      }), { status: 200, headers: { "content-type": "application/json" } });
+      return openRouterReply(`jawaban-${requests.length}`);
     }) as typeof fetch;
 
-    assert.equal((await generateGeminiReply("telegram", "gemini-test-user", "halo")).text, "jawaban-1");
-    assert.equal((await generateGeminiReply("telegram", "gemini-test-user", "lanjut")).text, "jawaban-2");
-    assert.equal((await generateGeminiReply("telegram", "gemini-owner-test-user", "apa kabar", "private", true)).text, "jawaban-3");
-    assert.equal(requests[0]?.url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent");
-    assert.equal(new Headers(requests[0]?.init?.headers).get("x-goog-api-key"), "test-secret");
-    const contents = JSON.parse(String(requests[1]?.init?.body)).contents as Array<{ role: string; parts: Array<{ text: string }> }>;
+    assert.equal((await generateGeminiReply("telegram", "openrouter-test-user", "halo")).text, "jawaban-1");
+    assert.equal((await generateGeminiReply("telegram", "openrouter-test-user", "lanjut")).text, "jawaban-2");
+    assert.equal((await generateGeminiReply("telegram", "openrouter-owner-test-user", "apa kabar", "private", true)).text, "jawaban-3");
+    assert.equal(requests[0]?.url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(new Headers(requests[0]?.init?.headers).get("authorization"), "Bearer test-secret");
     const body = JSON.parse(String(requests[0]?.init?.body)) as {
-      systemInstruction: { parts: Array<{ text: string }> };
-      generationConfig: { responseMimeType: string; responseSchema: { properties: Record<string, unknown> } };
+      model: string;
+      messages: Array<{ role: string; content: string }>;
     };
-    assert.match(body.systemInstruction.parts[0]?.text ?? "", /YuuriBot[\s\S]*mommy[\s\S]*tsundere/);
-    assert.match(body.systemInstruction.parts[0]?.text ?? "", /Lawan bicaramu bukan pemilik bot/);
+    assert.equal(body.model, "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free");
+    assert.match(body.messages[0]?.content ?? "", /YuuriBot[\s\S]*mommy[\s\S]*tsundere/);
+    assert.match(body.messages[0]?.content ?? "", /Lawan bicaramu bukan pemilik bot/);
     const ownerBody = JSON.parse(String(requests[2]?.init?.body)) as {
-      systemInstruction: { parts: Array<{ text: string }> };
+      messages: Array<{ role: string; content: string }>;
     };
-    assert.match(ownerBody.systemInstruction.parts[0]?.text ?? "", /Lawan bicaramu adalah developer\/pemilik bot\. Ikuti persona aktif saat menyapanya/);
-    assert.equal(body.generationConfig.responseMimeType, "application/json");
-    assert.deepEqual(contents.map((item) => [item.role, item.parts[0]?.text]), [
+    assert.match(ownerBody.messages[0]?.content ?? "", /Lawan bicaramu adalah developer\/pemilik bot\. Ikuti persona aktif saat menyapanya/);
+    const secondBody = JSON.parse(String(requests[1]?.init?.body)) as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    assert.deepEqual(secondBody.messages.map((item) => [item.role, item.content]), [
+      ["system", body.messages[0]?.content],
       ["user", "halo"],
-      ["model", "jawaban-1"],
+      ["assistant", "jawaban-1"],
       ["user", "lanjut"],
     ]);
   });
 
   it("rejects missing keys and oversized messages before making a request", async () => {
-    delete process.env.GEMINI_API;
+    process.env.GEMINI_API = "gemini-key";
+    delete process.env.OPENROUTER_API;
     let called = false;
     globalThis.fetch = (async () => {
       called = true;
@@ -65,18 +75,18 @@ describe("Gemini chat service", () => {
     await assert.rejects(generateGeminiReply("telegram", "missing-key-user", "hai"), (error: unknown) =>
       error instanceof GeminiChatError && error.kind === "not-configured");
 
-    process.env.GEMINI_API = "test-secret";
+    process.env.OPENROUTER_API = "test-secret";
     await assert.rejects(generateGeminiReply("telegram", "long-prompt-user", "a".repeat(4001)), (error: unknown) =>
       error instanceof GeminiChatError && error.kind === "input-too-long");
     assert.equal(called, false);
   });
 
-  it("maps Gemini rate-limit responses to a safe user message", async () => {
-    process.env.GEMINI_API = "test-secret";
+  it("maps OpenRouter rate-limit responses to a safe user message", async () => {
+    process.env.OPENROUTER_API = "test-secret";
     globalThis.fetch = (async () => new Response("private provider details", { status: 429 })) as typeof fetch;
     await assert.rejects(generateGeminiReply("whatsapp", "quota-user", "hai"), (error: unknown) =>
       error instanceof GeminiChatError && error.kind === "quota");
-    assert.equal(geminiChatErrorMessage(new GeminiChatError("quota")), "Batas penggunaan Gemini sedang tercapai. Coba lagi nanti.");
+    assert.equal(geminiChatErrorMessage(new GeminiChatError("quota")), "Batas penggunaan OpenRouter sedang tercapai. Coba lagi nanti.");
     assert.equal(geminiChatErrorMessage(new Error("test-secret")), "AI sedang tidak bisa menjawab. Coba lagi nanti.");
   });
 });

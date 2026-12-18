@@ -2,18 +2,17 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { getQuota } from "../src/core/access.js";
 import { closeDatabase, initDatabase, setCommandState } from "../src/lib/db.js";
-import { consumeStickerExplanation, requestStickerExplanation } from "../src/lib/sticker-catalog.js";
 import { findCommand } from "../src/platform/whatsapp/commands/index.js";
 import { aiAskCommand } from "../src/platform/whatsapp/commands/ai-ask.js";
 import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
 
-const originalApi = process.env.GEMINI_API;
+const originalApi = process.env.OPENROUTER_API;
 const originalQuota = process.env.DEFAULT_QUOTA;
 const originalFetch = globalThis.fetch;
 
 afterEach(() => {
-  if (originalApi === undefined) delete process.env.GEMINI_API;
-  else process.env.GEMINI_API = originalApi;
+  if (originalApi === undefined) delete process.env.OPENROUTER_API;
+  else process.env.OPENROUTER_API = originalApi;
   if (originalQuota === undefined) delete process.env.DEFAULT_QUOTA;
   else process.env.DEFAULT_QUOTA = originalQuota;
   globalThis.fetch = originalFetch;
@@ -50,7 +49,7 @@ function makeMessage(text: string): { message: IncomingMessage; sent: string[] }
 
 function replyResponse(reply: string): Response {
   return new Response(JSON.stringify({
-    candidates: [{ content: { parts: [{ text: JSON.stringify({ reply, stickerName: "" }) }] } }],
+    choices: [{ message: { content: JSON.stringify({ reply, stickerName: "" }) } }],
   }), { status: 200, headers: { "content-type": "application/json" } });
 }
 
@@ -63,7 +62,7 @@ describe("WhatsApp .aiask", () => {
   });
 
   it("sends the question straight to the AI and spends one quota", async () => {
-    process.env.GEMINI_API = "test-secret";
+    process.env.OPENROUTER_API = "test-secret";
     process.env.DEFAULT_QUOTA = "1";
     const bodies: string[] = [];
     globalThis.fetch = (async (_input, init) => {
@@ -80,7 +79,7 @@ describe("WhatsApp .aiask", () => {
   });
 
   it("asks for a question when the argument is empty", async () => {
-    process.env.GEMINI_API = "test-secret";
+    process.env.OPENROUTER_API = "test-secret";
     let called = false;
     globalThis.fetch = (async () => {
       called = true;
@@ -95,7 +94,7 @@ describe("WhatsApp .aiask", () => {
   });
 
   it("refuses to run while the AI toggle is off", async () => {
-    process.env.GEMINI_API = "test-secret";
+    process.env.OPENROUTER_API = "test-secret";
     setCommandState("ai", false, null);
     let called = false;
     globalThis.fetch = (async () => {
@@ -110,24 +109,8 @@ describe("WhatsApp .aiask", () => {
     assert.match(sent[0] ?? "", /dinonaktifkan/);
   });
 
-  it("does not attach a pending sticker explanation to the question", async () => {
-    process.env.GEMINI_API = "test-secret";
-    requestStickerExplanation("whatsapp", "111@s.whatsapp.net", "222");
-    const bodies: string[] = [];
-    globalThis.fetch = (async (_input, init) => {
-      bodies.push(String(init?.body));
-      return replyResponse("Jawaban.");
-    }) as typeof fetch;
-    const { message } = makeMessage(".aiask halo");
-
-    await aiAskCommand.run({ message, args: "halo", role: "member" });
-
-    assert.doesNotMatch(bodies[0] ?? "", /Konteks: pengguna baru saja menjelaskan/);
-    assert.equal(consumeStickerExplanation("whatsapp", "111@s.whatsapp.net", "222"), true);
-  });
-
   it("keeps the quota when the provider fails", async () => {
-    process.env.GEMINI_API = "test-secret";
+    process.env.OPENROUTER_API = "test-secret";
     process.env.DEFAULT_QUOTA = "1";
     globalThis.fetch = (async () => new Response("boom", { status: 500 })) as typeof fetch;
     const { message, sent } = makeMessage(".aiask halo");
