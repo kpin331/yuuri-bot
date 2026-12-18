@@ -19,6 +19,6 @@ export const aiAskCommand: WaCommand = {
       await sendText(replyTo(message), "Fitur AI sedang dinonaktifkan oleh admin.");
       return;
     }
-    await runWhatsAppAiReply(message, role, prompt, { skipRateLimit: true });
+    await runWhatsAppAiReply(message, role, prompt, { skipRateLimit: true, mode: "qa" });
   },
 };

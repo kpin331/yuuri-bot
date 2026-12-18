@@ -41,6 +41,36 @@ it("sends images, persona and conversation history to free Nemotron", async () =
   assert.equal(requests[2]?.messages.length, 2);
 });
 
+it("runs stateless Q&A without persona or stickers", async () => {
+  const bodies: Array<{ messages: Array<{ role: string; content: string }> }> = [];
+  globalThis.fetch = async (_url, init) => {
+    bodies.push(JSON.parse(String(init?.body)) as (typeof bodies)[number]);
+    return Response.json({ choices: [{ message: { content: '{"reply":"jawaban","stickerName":"senyum"}' } }] });
+  };
+  const options = { mode: "qa" as const };
+  const reply = await generateGeminiReply(
+    "whatsapp",
+    "qa-router-test",
+    "halo",
+    "room",
+    true,
+    [{ name: "senyum", description: "tersenyum" }],
+    "Rani",
+    undefined,
+    options,
+  );
+  assert.deepEqual(reply, { text: "jawaban", stickerName: null });
+  await generateGeminiReply("whatsapp", "qa-router-test", "lanjut", "room", false, [], "", undefined, options);
+
+  assert.equal(bodies.length, 2);
+  for (const body of bodies) {
+    assert.deepEqual(body.messages.map((item) => item.role), ["system", "user"]);
+    assert.match(body.messages[0]?.content ?? "", /Jawab pertanyaan pengguna secara langsung/);
+    assert.doesNotMatch(body.messages[0]?.content ?? "", /Persona aktif|Stiker yang boleh dipilih|senyum|Rani|Lawan bicaramu/);
+  }
+  assert.equal(String(bodies[1]?.messages[1]?.content), "lanjut");
+});
+
 it("handles missing keys, quota, timeout, network and malformed replies", async () => {
   const chat = () => generateGeminiReply("telegram", "router-error", "hai");
   let calls = 0;

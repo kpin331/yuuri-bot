@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { getQuota } from "../src/core/access.js";
-import { closeDatabase, initDatabase, setCommandState } from "../src/lib/db.js";
+import { closeDatabase, initDatabase, saveStickerCatalogEntry, setCommandState } from "../src/lib/db.js";
 import { findCommand } from "../src/platform/whatsapp/commands/index.js";
 import { aiAskCommand } from "../src/platform/whatsapp/commands/ai-ask.js";
 import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
@@ -24,12 +24,18 @@ beforeEach(() => {
   initDatabase(":memory:");
 });
 
-function makeMessage(text: string): { message: IncomingMessage; sent: string[] } {
+function makeMessage(text: string): {
+  message: IncomingMessage;
+  sent: string[];
+  contents: Array<{ text?: string; sticker?: unknown }>;
+} {
   const sent: string[] = [];
+  const contents: Array<{ text?: string; sticker?: unknown }> = [];
   const message = {
     sock: {
-      sendMessage: async (_jid: string, content: { text?: string }) => {
-        sent.push(content.text ?? "");
+      sendMessage: async (_jid: string, content: { text?: string; sticker?: unknown }) => {
+        contents.push(content);
+        if (content.text) sent.push(content.text);
         return { key: { id: "aiask" } };
       },
     },
@@ -44,7 +50,7 @@ function makeMessage(text: string): { message: IncomingMessage; sent: string[] }
     message: { key: { id: "incoming" } },
     quoted: null,
   } as unknown as IncomingMessage;
-  return { message, sent };
+  return { message, sent, contents };
 }
 
 function replyResponse(reply: string): Response {
@@ -75,7 +81,63 @@ describe("WhatsApp .aiask", () => {
 
     assert.equal(sent[0], "Closure mengikat variabel di sekitarnya.");
     assert.match(bodies[0] ?? "", /apa itu closure/);
+    const body = JSON.parse(bodies[0] ?? "{}") as {
+      messages: Array<{ role: string; content: string }>;
+    };
+    assert.deepEqual(body.messages.map((item) => item.role), ["system", "user"]);
+    assert.match(body.messages[0]?.content ?? "", /Jawab pertanyaan pengguna secara langsung/);
+    assert.doesNotMatch(body.messages[0]?.content ?? "", /Persona aktif|Stiker yang boleh dipilih|stickerName|Lawan bicaramu/);
     assert.equal(getQuota("whatsapp", "222", "member", "Tester").quotaLeft, 0);
+  });
+
+  it("does not remember previous .aiask questions", async () => {
+    process.env.OPENROUTER_API = "test-secret";
+    process.env.DEFAULT_QUOTA = "2";
+    const bodies: Array<{ messages: Array<{ role: string; content: string }> }> = [];
+    let count = 0;
+    globalThis.fetch = (async (_input, init) => {
+      bodies.push(JSON.parse(String(init?.body)) as (typeof bodies)[number]);
+      count += 1;
+      return replyResponse(`jawaban-${count}`);
+    }) as typeof fetch;
+
+    const first = makeMessage(".aiask pertanyaan pertama");
+    await aiAskCommand.run({ message: first.message, args: "pertanyaan pertama", role: "member" });
+    const second = makeMessage(".aiask pertanyaan kedua");
+    await aiAskCommand.run({ message: second.message, args: "pertanyaan kedua", role: "member" });
+
+    assert.equal(bodies.length, 2);
+    for (const body of bodies) {
+      assert.deepEqual(body.messages.map((item) => item.role), ["system", "user"]);
+    }
+    assert.equal(String(bodies[1]?.messages[1]?.content), "pertanyaan kedua");
+    assert.doesNotMatch(JSON.stringify(bodies[1]), /pertanyaan pertama|jawaban-1/);
+  });
+
+  it("does not offer or send stickers from .aiask", async () => {
+    process.env.OPENROUTER_API = "test-secret";
+    process.env.DEFAULT_QUOTA = "1";
+    saveStickerCatalogEntry({
+      platform: "whatsapp",
+      stickerId: "sticker-1",
+      name: "senyum",
+      description: "tersenyum ramah",
+      stickerData: Uint8Array.of(1, 2, 3),
+    });
+    const bodies: string[] = [];
+    globalThis.fetch = (async (_input, init) => {
+      bodies.push(String(init?.body));
+      return new Response(JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ reply: "Jawaban polos", stickerName: "senyum" }) } }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const { message, sent, contents } = makeMessage(".aiask halo");
+
+    await aiAskCommand.run({ message, args: "halo", role: "member" });
+
+    assert.deepEqual(sent, ["Jawaban polos"]);
+    assert.equal(contents.some((content) => content.sticker !== undefined), false);
+    assert.doesNotMatch(bodies[0] ?? "", /senyum|tersenyum ramah|Stiker yang boleh dipilih|stickerName/);
   });
 
   it("asks for a question when the argument is empty", async () => {

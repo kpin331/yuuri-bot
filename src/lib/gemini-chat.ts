@@ -27,6 +27,12 @@ export interface GeminiChatReply {
   stickerName: string | null;
 }
 
+export type GeminiReplyMode = "chat" | "qa";
+
+export interface GeminiReplyOptions {
+  mode?: GeminiReplyMode;
+}
+
 export type GeminiChatErrorKind = "not-configured" | "input-too-long" | "quota" | "unavailable";
 
 export class GeminiChatError extends Error {
@@ -48,6 +54,7 @@ const MAX_INPUT_LENGTH = 4000;
 const MAX_ERROR_DETAIL_LENGTH = 300;
 const INVALID_REPLY_DETAIL = "balasan provider tidak valid";
 const CORE_INSTRUCTION = "Ikuti instruksi persona aktif dengan konsisten. Tetap akurat dan membantu, termasuk untuk topik serius; jangan mengklaim hubungan nyata atau kemampuan yang tidak dimiliki. Jika daftar stiker tersedia, pilih paling banyak satu nama persis dari daftar hanya saat cocok secara alami; jika tidak, pilih nilai \"none\".";
+const QA_INSTRUCTION = "Jawab pertanyaan pengguna secara langsung, akurat, dan ringkas. Jangan memakai persona, roleplay, atau gaya peran tertentu. Jika kamu tidak tahu, katakan tidak tahu.";
 
 function cleanErrorDetail(value: string, apiKey: string): string | null {
   const detail = value
@@ -135,27 +142,34 @@ async function requestReply(
   stickerOptions: GeminiStickerOption[],
   userName: string,
   image?: GeminiImage,
+  mode: GeminiReplyMode = "chat",
 ): Promise<GeminiChatReply> {
   const apiKey = process.env.OPENROUTER_API?.trim();
   if (!apiKey) throw new GeminiChatError("not-configured");
   if (prompt.length > MAX_INPUT_LENGTH) throw new GeminiChatError("input-too-long");
 
-  const activePersonality = await getActivePersonality();
-  const history = histories.get(key) ?? [];
+  const isQa = mode === "qa";
+  const activePersonality = isQa ? null : await getActivePersonality();
+  const history = isQa ? [] : histories.get(key) ?? [];
   const inlineData = image && { mimeType: image.mimeType, data: Buffer.from(image.data).toString("base64") };
   const stickerNames = stickerOptions.map((option) => option.name);
   const historyGeneration = globalHistoryGeneration;
   const privateGeneration = privateHistoryGenerations.get(key) ?? 0;
-  const instruction = `${CORE_INSTRUCTION}\n\nPersona aktif (${activePersonality.name}):\n${activePersonality.instructions}\n\n${stickerOptions.length > 0
+  const instruction = activePersonality
+    ? `${CORE_INSTRUCTION}\n\nPersona aktif (${activePersonality.name}):\n${activePersonality.instructions}\n\n${stickerOptions.length > 0
               ? `Stiker yang boleh dipilih: ${JSON.stringify(stickerOptions)}.`
               : "Saat ini tidak ada stiker yang dapat dikirim."} ${isOwner
               ? "Lawan bicaramu adalah developer/pemilik bot. Ikuti persona aktif saat menyapanya dan jangan mengasumsikan kebiasaan pribadi yang tidak disebutkan dalam percakapan."
-              : "Lawan bicaramu bukan pemilik bot, jadi jangan mengakuinya sebagai developer atau pemilik dan jangan mengasumsikan kebiasaan pribadinya."} Nama yang digunakan pengguna di chat ini: ${userName || "tidak diketahui"}. Sapa atau sebut namanya sesekali secara natural, jangan di setiap balasan.`;
+              : "Lawan bicaramu bukan pemilik bot, jadi jangan mengakuinya sebagai developer atau pemilik dan jangan mengasumsikan kebiasaan pribadinya."} Nama yang digunakan pengguna di chat ini: ${userName || "tidak diketahui"}. Sapa atau sebut namanya sesekali secara natural, jangan di setiap balasan.`
+    : QA_INSTRUCTION;
+  const responseFormat = isQa
+    ? 'Balas hanya dengan objek JSON {"reply":"teks jawaban"}. Tanpa Markdown.'
+    : 'Balas hanya dengan objek JSON {"reply":"teks balasan","stickerName":"none atau nama stiker"}. Tanpa Markdown.';
   const url = "https://openrouter.ai/api/v1/chat/completions";
   const body = {
     model: process.env.OPENROUTER_MODEL?.trim() || "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
     messages: [
-      { role: "system", content: instruction + '\nBalas hanya dengan objek JSON {"reply":"teks balasan","stickerName":"none atau nama stiker"}. Tanpa Markdown.' },
+      { role: "system", content: `${instruction}\n${responseFormat}` },
       ...history.map(message => ({
         role: message.role === "model" ? "assistant" : "user",
         content: message.parts.map(part => part.text).join(""),
@@ -217,11 +231,11 @@ async function requestReply(
     throw new GeminiChatError("unavailable", "OpenRouter", INVALID_REPLY_DETAIL);
   }
   const text = answer.reply.trim();
-  const stickerName = typeof answer.stickerName === "string" && stickerNames.includes(answer.stickerName)
+  const stickerName = !isQa && typeof answer.stickerName === "string" && stickerNames.includes(answer.stickerName)
     ? answer.stickerName
     : null;
 
-  if (historyGeneration === globalHistoryGeneration && privateGeneration === (privateHistoryGenerations.get(key) ?? 0)) {
+  if (!isQa && historyGeneration === globalHistoryGeneration && privateGeneration === (privateHistoryGenerations.get(key) ?? 0)) {
     saveHistory(key, [
       ...history,
       { role: "user", parts: [{ text: image ? `${prompt}\n[Gambar dilampirkan]` : prompt }] },
@@ -240,8 +254,13 @@ export async function generateGeminiReply(
   stickerOptions: GeminiStickerOption[] = [],
   userName = "",
   image?: GeminiImage,
+  options: GeminiReplyOptions = {},
 ): Promise<GeminiChatReply> {
   const key = `${platform}:${chatId ?? "private"}:${userId}`;
+  const mode = options.mode ?? "chat";
+  if (mode === "qa") {
+    return requestReply(key, prompt, isOwner, stickerOptions, userName, image, mode);
+  }
   const previous = queues.get(key) ?? Promise.resolve();
   let release!: () => void;
   const current = new Promise<void>((resolve) => {
@@ -250,7 +269,7 @@ export async function generateGeminiReply(
   queues.set(key, current);
   await previous;
   try {
-    return await requestReply(key, prompt, isOwner, stickerOptions, userName, image);
+    return await requestReply(key, prompt, isOwner, stickerOptions, userName, image, mode);
   } finally {
     release();
     if (queues.get(key) === current) queues.delete(key);
