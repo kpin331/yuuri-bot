@@ -87,6 +87,37 @@ describe("OpenRouter chat service", () => {
     await assert.rejects(generateGeminiReply("whatsapp", "quota-user", "hai"), (error: unknown) =>
       error instanceof GeminiChatError && error.kind === "quota");
     assert.equal(geminiChatErrorMessage(new GeminiChatError("quota")), "Batas penggunaan OpenRouter sedang tercapai. Coba lagi nanti.");
-    assert.equal(geminiChatErrorMessage(new Error("test-secret")), "AI sedang tidak bisa menjawab. Coba lagi nanti.");
+    assert.equal(geminiChatErrorMessage(new Error("test-secret")), "AI tidak menjawab. ERR: (kesalahan internal)");
+  });
+
+  it("shows the provider error detail and hides the API key", async () => {
+    process.env.OPENROUTER_API = "test-secret";
+    globalThis.fetch = (async () => new Response(JSON.stringify({
+      error: { message: "Provider returned error for test-secret", code: 502 },
+    }), { status: 502 })) as typeof fetch;
+
+    await assert.rejects(generateGeminiReply("whatsapp", "provider-error-user", "hai"), (error: unknown) => {
+      assert.ok(error instanceof GeminiChatError);
+      assert.equal(error.kind, "unavailable");
+      assert.equal(
+        geminiChatErrorMessage(error),
+        "AI tidak menjawab. ERR: (Provider returned error for [redacted])",
+      );
+      return true;
+    });
+  });
+
+  it("uses a choice-level provider error from a successful HTTP response", async () => {
+    process.env.OPENROUTER_API = "test-secret";
+    globalThis.fetch = (async () => Response.json({
+      choices: [{
+        message: { content: "jawaban setengah" },
+        finish_reason: "error",
+        error: { message: "Provider disconnected", code: 502 },
+      }],
+    })) as typeof fetch;
+
+    await assert.rejects(generateGeminiReply("whatsapp", "choice-error-user", "hai"), (error: unknown) =>
+      geminiChatErrorMessage(error) === "AI tidak menjawab. ERR: (Provider disconnected)");
   });
 });

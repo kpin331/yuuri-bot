@@ -41,7 +41,7 @@ it("sends images, persona and conversation history to free Nemotron", async () =
   assert.equal(requests[2]?.messages.length, 2);
 });
 
-it("handles missing keys, quota, timeout and malformed replies", async () => {
+it("handles missing keys, quota, timeout, network and malformed replies", async () => {
   const chat = () => generateGeminiReply("telegram", "router-error", "hai");
   let calls = 0;
   globalThis.fetch = async () => { calls++; return new Response(null, { status: 429 }); };
@@ -52,7 +52,9 @@ it("handles missing keys, quota, timeout and malformed replies", async () => {
   await assert.rejects(chat(), error => geminiChatErrorMessage(error).includes("OpenRouter"));
   assert.equal(calls, 1);
   globalThis.fetch = async () => { throw new DOMException("timeout", "TimeoutError"); };
-  await assert.rejects(chat(), { kind: "unavailable" });
+  await assert.rejects(chat(), error => geminiChatErrorMessage(error) === "AI tidak menjawab. ERR: (timeout)");
+  globalThis.fetch = async () => { throw new TypeError("fetch failed"); };
+  await assert.rejects(chat(), error => geminiChatErrorMessage(error) === "AI tidak menjawab. ERR: (koneksi gagal)");
   globalThis.fetch = async () => Response.json({ choices: [{ message: { content: "null" } }] });
-  await assert.rejects(chat(), { kind: "unavailable" });
+  await assert.rejects(chat(), error => geminiChatErrorMessage(error) === "AI tidak menjawab. ERR: (balasan provider tidak valid)");
 });

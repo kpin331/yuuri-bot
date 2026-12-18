@@ -117,7 +117,7 @@ describe("WhatsApp .aiask", () => {
 
     await aiAskCommand.run({ message, args: "halo", role: "member" });
 
-    assert.match(sent[0] ?? "", /AI sedang tidak bisa menjawab/);
+    assert.equal(sent[0] ?? "", "AI tidak menjawab. ERR: (boom)");
     assert.equal(getQuota("whatsapp", "222", "member", "Tester").quotaLeft, 1);
   });
 });

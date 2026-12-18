@@ -30,7 +30,11 @@ export interface GeminiChatReply {
 export type GeminiChatErrorKind = "not-configured" | "input-too-long" | "quota" | "unavailable";
 
 export class GeminiChatError extends Error {
-  constructor(readonly kind: GeminiChatErrorKind, readonly provider = "OpenRouter") {
+  constructor(
+    readonly kind: GeminiChatErrorKind,
+    readonly provider = "OpenRouter",
+    readonly detail?: string,
+  ) {
     super(kind);
     this.name = "GeminiChatError";
   }
@@ -41,7 +45,57 @@ const queues = new Map<string, Promise<void>>();
 const MAX_USERS = 1000;
 const MAX_TURNS = 5;
 const MAX_INPUT_LENGTH = 4000;
+const MAX_ERROR_DETAIL_LENGTH = 300;
+const INVALID_REPLY_DETAIL = "balasan provider tidak valid";
 const CORE_INSTRUCTION = "Ikuti instruksi persona aktif dengan konsisten. Tetap akurat dan membantu, termasuk untuk topik serius; jangan mengklaim hubungan nyata atau kemampuan yang tidak dimiliki. Jika daftar stiker tersedia, pilih paling banyak satu nama persis dari daftar hanya saat cocok secara alami; jika tidak, pilih nilai \"none\".";
+
+function cleanErrorDetail(value: string, apiKey: string): string | null {
+  const detail = value
+    .split(apiKey)
+    .join("[redacted]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_ERROR_DETAIL_LENGTH);
+  return detail || null;
+}
+
+function readErrorMessage(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object") {
+    const message = (value as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return null;
+}
+
+function extractProviderError(raw: string, apiKey: string): string | null {
+  const body = raw.trim();
+  if (!body) return null;
+
+  let detail = body;
+  try {
+    const parsed = JSON.parse(body) as unknown;
+    if (typeof parsed === "string") {
+      detail = parsed;
+    } else if (parsed && typeof parsed === "object") {
+      const payload = parsed as {
+        error?: unknown;
+        message?: unknown;
+        choices?: Array<{ error?: unknown }>;
+      };
+      const choiceError = payload.choices?.find((choice) => choice?.error)?.error;
+      detail = readErrorMessage(payload.error)
+        ?? readErrorMessage(choiceError)
+        ?? (typeof payload.message === "string" ? payload.message : "");
+      if (!detail) return null;
+    } else {
+      return null;
+    }
+  } catch {
+    // Plain text error body.
+  }
+  return cleanErrorDetail(detail, apiKey);
+}
 
 function saveHistory(key: string, history: ChatMessage[]): void {
   if (!histories.has(key) && histories.size >= MAX_USERS) {
@@ -113,7 +167,7 @@ async function requestReply(
     ],
     max_tokens: 600,
   };
-  let output: unknown;
+  let raw: string;
   try {
     const response = await fetch(url, {
       method: "POST",
@@ -125,23 +179,42 @@ async function requestReply(
       signal: AbortSignal.timeout(30_000),
     });
     if (response.status === 429) throw new GeminiChatError("quota", "OpenRouter");
-    if (!response.ok) throw new GeminiChatError("unavailable");
-    const result = await response.json() as { choices?: Array<{ message?: { content?: unknown } }> };
-    output = result?.choices?.[0]?.message?.content;
+    raw = await response.text();
+    if (!response.ok) {
+      const detail = extractProviderError(raw, apiKey) ?? `HTTP ${response.status}`;
+      throw new GeminiChatError("unavailable", "OpenRouter", detail);
+    }
   } catch (error) {
     if (error instanceof GeminiChatError) throw error;
-    throw new GeminiChatError("unavailable");
+    const detail = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
+      ? "timeout"
+      : "koneksi gagal";
+    throw new GeminiChatError("unavailable", "OpenRouter", detail);
   }
-  if (typeof output !== "string" || !output.trim()) throw new GeminiChatError("unavailable");
+
+  let result: { choices?: Array<{ message?: { content?: unknown }; error?: unknown }> };
+  try {
+    result = JSON.parse(raw) as typeof result;
+  } catch {
+    throw new GeminiChatError("unavailable", "OpenRouter", INVALID_REPLY_DETAIL);
+  }
+  const choice = result?.choices?.[0];
+  if (choice?.error) {
+    throw new GeminiChatError("unavailable", "OpenRouter", extractProviderError(raw, apiKey) ?? INVALID_REPLY_DETAIL);
+  }
+  const output = choice?.message?.content;
+  if (typeof output !== "string" || !output.trim()) {
+    throw new GeminiChatError("unavailable", "OpenRouter", extractProviderError(raw, apiKey) ?? INVALID_REPLY_DETAIL);
+  }
 
   let answer: { reply?: unknown; stickerName?: unknown };
   try {
     answer = JSON.parse(output) as typeof answer;
   } catch {
-    throw new GeminiChatError("unavailable");
+    throw new GeminiChatError("unavailable", "OpenRouter", INVALID_REPLY_DETAIL);
   }
   if (typeof answer?.reply !== "string" || !answer.reply.trim()) {
-    throw new GeminiChatError("unavailable");
+    throw new GeminiChatError("unavailable", "OpenRouter", INVALID_REPLY_DETAIL);
   }
   const text = answer.reply.trim();
   const stickerName = typeof answer.stickerName === "string" && stickerNames.includes(answer.stickerName)
@@ -185,7 +258,7 @@ export async function generateGeminiReply(
 }
 
 export function geminiChatErrorMessage(error: unknown): string {
-  if (!(error instanceof GeminiChatError)) return "AI sedang tidak bisa menjawab. Coba lagi nanti.";
+  if (!(error instanceof GeminiChatError)) return "AI tidak menjawab. ERR: (kesalahan internal)";
   switch (error.kind) {
     case "not-configured":
       return "AI belum dikonfigurasi.";
@@ -194,6 +267,6 @@ export function geminiChatErrorMessage(error: unknown): string {
     case "quota":
       return `Batas penggunaan ${error.provider} sedang tercapai. Coba lagi nanti.`;
     case "unavailable":
-      return "AI sedang tidak bisa menjawab. Coba lagi nanti.";
+      return `AI tidak menjawab. ERR: (${error.detail ?? "tanpa detail dari provider"})`;
   }
 }
