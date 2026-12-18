@@ -1,19 +1,13 @@
 import { logCommandError } from "../../../lib/command-error.js";
 import { getCommandPrefix, isAiImageFilterEnabled } from "../../../lib/config.js";
-import { filterAiImageCandidates, sniffImageMime } from "../../../lib/ai-image.js";
+import { filterAiImageCandidates } from "../../../lib/ai-image.js";
 import { formatPinterestInfo, parseInfo } from "../../../lib/info.js";
-import { bestImageUrl, buildSearchUrl, downloadPin, searchPins, topPins } from "../../../lib/pinterest.js";
+import { buildSearchUrl, downloadPin, searchPins, topPins } from "../../../lib/pinterest.js";
 import { writeLog } from "../../../lib/runtime.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
 import { extractText } from "../message.js";
 import { isMediaSendTimeout, replyTo, sendImageAlbum, sendText, withProcessingReaction } from "../reply.js";
 import type { WaCommand } from "../types.js";
-
-function pinCacheKey(pin: Record<string, unknown>): string {
-  const id = pin.id;
-  if (typeof id === "string" || typeof id === "number") return `pinterest:${id}`;
-  return `pinterest:${bestImageUrl(pin) ?? "unknown"}`;
-}
 
 export const pinCommand: WaCommand = {
   name: "pin",
@@ -34,7 +28,7 @@ export const pinCommand: WaCommand = {
         if (pins.length === 0) {
           writeLog(
             "AI_FILTER",
-            `source=pinterest enabled=${filterEnabled} query="${query}" candidates=0 kept=0 rejected_metadata=0 rejected_vision=0 degraded=false`,
+            `source=pinterest enabled=${filterEnabled} query="${query}" candidates=0 kept=0 rejected_metadata=0`,
           );
           await sendText(reply, "Gambar Pinterest tidak ditemukan untuk kata kunci tersebut.");
           return false;
@@ -48,17 +42,15 @@ export const pinCommand: WaCommand = {
         if (filterEnabled) {
           const filtered = await filterAiImageCandidates(
             downloaded.map(({ pin, buffer }) => ({
-              key: pinCacheKey(pin),
               buffer,
-              mimeType: sniffImageMime(buffer),
               value: { pin, buffer },
             })),
-            { limit: 4, concurrency: 2 },
+            { limit: 4 },
           );
           images = filtered.kept.map((item) => item.value);
           writeLog(
             "AI_FILTER",
-            `source=pinterest enabled=true query="${query}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=${filtered.rejectedMetadata} rejected_vision=${filtered.rejectedVision} degraded=${filtered.degraded}`,
+            `source=pinterest enabled=true query="${query}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=${filtered.rejectedMetadata}`,
           );
 
           if (images.length === 0) {
@@ -69,7 +61,7 @@ export const pinCommand: WaCommand = {
           images = downloaded.slice(0, 4);
           writeLog(
             "AI_FILTER",
-            `source=pinterest enabled=false query="${query}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=0 rejected_vision=0 degraded=false`,
+            `source=pinterest enabled=false query="${query}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=0`,
           );
         }
 

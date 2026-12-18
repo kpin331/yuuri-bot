@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { clearAiImageCache } from "../src/lib/ai-image.js";
 import { BOT_VERSION } from "../src/lib/bot-info.js";
 import {
   booruRatingTag,
@@ -26,8 +25,6 @@ const ENV_KEYS = [
   "DANBOORU_USERNAME",
   "DANBOORU_API_KEY",
   "AI_IMAGE_FILTER",
-  "OPENROUTER_API",
-  "AI_IMAGE_FILTER_MODEL",
 ] as const;
 
 let saved: Record<string, string | undefined> = {};
@@ -44,14 +41,12 @@ beforeEach(() => {
     saved[key] = process.env[key];
     delete process.env[key];
   }
-  clearAiImageCache();
   closeDatabase();
   initDatabase(":memory:");
 });
 
 afterEach(() => {
   closeDatabase();
-  clearAiImageCache();
   for (const key of ENV_KEYS) {
     if (saved[key] === undefined) delete process.env[key];
     else process.env[key] = saved[key]!;
@@ -297,6 +292,14 @@ function imageResponse(): Response {
   return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { status: 200 });
 }
 
+function aiImageResponse(): Response {
+  const bytes = Buffer.concat([
+    Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
+    Buffer.from("Midjourney", "latin1"),
+  ]);
+  return new Response(new Uint8Array(bytes), { status: 200 });
+}
+
 describe("WhatsApp booru commands", () => {
   it("returns usage when tags or rating are missing", async () => {
     const { message, sent } = makeMessage(".gelbooru cat");
@@ -348,12 +351,12 @@ describe("WhatsApp booru commands", () => {
     }
   });
 
-  it("filters out AI images without announcing it in chat", async () => {
+  it("filters out AI images by metadata without announcing it in chat", async () => {
     process.env.AI_IMAGE_FILTER = "on";
-    process.env.OPENROUTER_API = "test-key";
-    let visionCalls = 0;
+    const requestedHosts: string[] = [];
     globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
       const url = urlOf(input);
+      requestedHosts.push(url.hostname);
       if (url.hostname.endsWith("gelbooru.com")) {
         return new Response(JSON.stringify({
           post: Array.from({ length: 5 }, (_, index) => ({
@@ -363,19 +366,13 @@ describe("WhatsApp booru commands", () => {
           })),
         }), { status: 200 });
       }
-      if (url.hostname === "openrouter.ai") {
-        visionCalls += 1;
-        return new Response(JSON.stringify({
-          choices: [{ message: { content: '{"verdict":"ai","reason":"uji"}' } }],
-        }), { status: 200 });
-      }
-      return imageResponse();
+      return aiImageResponse();
     }) as typeof fetch;
 
     const { message, sent } = makeMessage(".gelbooru cat aman");
     await gelbooruCommand.run({ message, args: "cat aman", role: "member" });
 
-    assert.ok(visionCalls > 0);
+    assert.equal(requestedHosts.includes("openrouter.ai"), false);
     assert.equal(sent.some((item) => Buffer.isBuffer(item.content.image)), false);
     assert.ok(sent.some((item) => item.content.text === "Gambar Gelbooru tidak ditemukan untuk tag tersebut."));
     for (const item of sent) {

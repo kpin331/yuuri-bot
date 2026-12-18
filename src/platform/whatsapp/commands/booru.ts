@@ -1,6 +1,6 @@
 import { logCommandError } from "../../../lib/command-error.js";
 import { getCommandPrefix, isAiImageFilterEnabled } from "../../../lib/config.js";
-import { filterAiImageCandidates, sniffImageMime } from "../../../lib/ai-image.js";
+import { filterAiImageCandidates } from "../../../lib/ai-image.js";
 import {
   downloadBooruImage,
   isBooruRatingAllowed,
@@ -78,17 +78,15 @@ function makeBooruCommand(source: BooruSource): WaCommand {
           if (filterEnabled) {
             const filtered = await filterAiImageCandidates(
               downloaded.map(({ post, buffer }) => ({
-                key: `${source}:${post.id}`,
                 buffer,
-                mimeType: sniffImageMime(buffer),
                 value: { post, buffer },
               })),
-              { limit: 4, concurrency: 2 },
+              { limit: 4 },
             );
             images = filtered.kept.map((item) => item.value);
             writeLog(
               "AI_FILTER",
-              `source=${source} rating=${parsed.rating} tags="${parsed.tags.join(",")}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=${filtered.rejectedMetadata} rejected_vision=${filtered.rejectedVision} degraded=${filtered.degraded}`,
+              `source=${source} rating=${parsed.rating} tags="${parsed.tags.join(",")}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=${filtered.rejectedMetadata}`,
             );
             if (images.length === 0) {
               await sendText(reply, `Gambar ${label} tidak ditemukan untuk tag tersebut.`);
@@ -97,7 +95,7 @@ function makeBooruCommand(source: BooruSource): WaCommand {
           } else {
             writeLog(
               "AI_FILTER",
-              `source=${source} enabled=false rating=${parsed.rating} tags="${parsed.tags.join(",")}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=0 rejected_vision=0 degraded=false`,
+              `source=${source} enabled=false rating=${parsed.rating} tags="${parsed.tags.join(",")}" candidates=${downloaded.length} kept=${images.length} rejected_metadata=0`,
             );
           }
 

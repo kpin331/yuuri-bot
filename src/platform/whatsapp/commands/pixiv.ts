@@ -1,7 +1,7 @@
 import { logCommandError } from "../../../lib/command-error.js";
 import { getCommandPrefix, getPixivRefreshToken, isAiImageFilterEnabled } from "../../../lib/config.js";
 import { formatInfo } from "../../../lib/info.js";
-import { classifyAiImageWithCache, detectAiImageMetadata, sniffImageMime } from "../../../lib/ai-image.js";
+import { detectAiImageMetadata } from "../../../lib/ai-image.js";
 import { isNsfwEnabled } from "../../../lib/nsfw-setting.js";
 import { downloadIllust, searchIllusts, type PixivIllust } from "../../../lib/pixiv.js";
 import { writeLog } from "../../../lib/runtime.js";
@@ -41,7 +41,7 @@ export const pixivCommand: WaCommand = {
         if (illusts.length === 0) {
           writeLog(
             "AI_FILTER",
-            `source=pixiv enabled=${filterEnabled} query="${query}" candidates=0 kept=0 rejected_metadata=0 rejected_vision=0 degraded=false`,
+            `source=pixiv enabled=${filterEnabled} query="${query}" candidates=0 kept=0 rejected_metadata=0`,
           );
           await sendText(reply, "Ilustrasi Pixiv tidak ditemukan untuk kata kunci tersebut.");
           return false;
@@ -50,9 +50,7 @@ export const pixivCommand: WaCommand = {
         const candidates = illusts.slice(0, filterEnabled ? 3 : 1);
         let chosen: PixivIllust | null = null;
         let buffer: Buffer | null = null;
-        let degraded = false;
         let rejectedMetadata = 0;
-        let rejectedVision = 0;
         let downloadError: unknown = null;
 
         for (const illust of candidates) {
@@ -75,22 +73,6 @@ export const pixivCommand: WaCommand = {
               continue;
             }
 
-            const classification = await classifyAiImageWithCache(
-              `pixiv:${illust.id}`,
-              downloaded,
-              sniffImageMime(downloaded),
-            );
-            if (!classification) {
-              chosen = illust;
-              buffer = downloaded;
-              degraded = true;
-              break;
-            }
-            if (classification.verdict === "ai") {
-              rejectedVision += 1;
-              continue;
-            }
-
             chosen = illust;
             buffer = downloaded;
             break;
@@ -102,11 +84,11 @@ export const pixivCommand: WaCommand = {
 
         writeLog(
           "AI_FILTER",
-          `source=pixiv enabled=${filterEnabled} query="${query}" candidates=${candidates.length} kept=${chosen && buffer ? 1 : 0} rejected_metadata=${rejectedMetadata} rejected_vision=${rejectedVision} degraded=${degraded}`,
+          `source=pixiv enabled=${filterEnabled} query="${query}" candidates=${candidates.length} kept=${chosen && buffer ? 1 : 0} rejected_metadata=${rejectedMetadata}`,
         );
 
         if (!chosen || !buffer) {
-          if (rejectedMetadata + rejectedVision > 0) {
+          if (rejectedMetadata > 0) {
             await sendText(reply, "Ilustrasi Pixiv tidak ditemukan untuk kata kunci tersebut.");
             return false;
           }

@@ -91,7 +91,7 @@ Anggota dapat mendaftar dengan `.daftar`. Bot menanyakan gender (`1. Pria`, `2. 
 | `danbooru` | Mencari hingga empat gambar diam Danbooru. Format: `.danbooru <tag,comma,separated> <aman\|moderate\|explicit>`. |
 | `pixiv` | Mencari ilustrasi Pixiv non-AI, dengan penyaringan hasil AI. |
 
-`pin`, `pixiv`, `gelbooru`, dan `danbooru` memakai metadata gambar dan pemeriksaan vision, bukan tag saja. Pixiv juga memakai flag AI resmi. Pemeriksaan vision memakai Nemotron lewat `OPENROUTER_API` dan model di `AI_IMAGE_FILTER_MODEL`. Matikan penyaringan dengan `AI_IMAGE_FILTER=off`. Rincian penyaringan hanya ditulis ke log, bukan ke chat.
+`pin`, `pixiv`, `gelbooru`, dan `danbooru` menyaring gambar AI dari metadata gambar, bukan hanya tag. Pixiv juga memakai flag AI resmi. Matikan penyaringan dengan `AI_IMAGE_FILTER=off`. Rincian penyaringan hanya ditulis ke log, bukan ke chat.
 
 `gelbooru` dan `danbooru` hanya mengambil gambar diam (JPG, PNG, atau WebP), maksimal empat gambar per album, dan memakai rating aman secara bawaan. Rating `moderate` atau `explicit` hanya diizinkan saat mode NSFW global aktif. Tag rating yang dikirim ke API adalah `rating:general`, `rating:questionable`, atau `rating:explicit` untuk Gelbooru, serta `rating:g`, `rating:q`, atau `rating:e` untuk Danbooru. Isi `GELBOORU_API_KEY` dan `GELBOORU_USER_ID` untuk Gelbooru. Isi `DANBOORU_USERNAME` dan `DANBOORU_API_KEY` untuk Danbooru; keduanya dipakai sebagai Basic Auth jika lengkap.
 

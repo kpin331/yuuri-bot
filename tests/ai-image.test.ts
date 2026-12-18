@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
-  classifyAiImage,
-  classifyAiImageWithCache,
-  clearAiImageCache,
   detectAiImageMetadata,
   filterAiImageCandidates,
   sniffImageMime,
@@ -12,24 +9,7 @@ import { isAiImageFilterEnabled } from "../src/lib/config.js";
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-const savedEnv = {
-  gemini: process.env.GEMINI_API,
-  openrouter: process.env.OPENROUTER_API,
-  filterModel: process.env.AI_IMAGE_FILTER_MODEL,
-  filter: process.env.AI_IMAGE_FILTER,
-};
-
-function restoreEnv(name: string, value: string | undefined): void {
-  if (value === undefined) delete process.env[name];
-  else process.env[name] = value;
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
+const savedFilter = process.env.AI_IMAGE_FILTER;
 
 function pngWithText(keyword: string, text: string): Buffer {
   const data = Buffer.concat([
@@ -61,26 +41,13 @@ function jpegWithApp1(payload: string): Buffer {
   ]);
 }
 
-function openRouterVerdict(verdict: string): Response {
-  return jsonResponse({
-    choices: [{ message: { content: JSON.stringify({ verdict, reason: "uji" }) } }],
-  });
-}
-
 beforeEach(() => {
-  clearAiImageCache();
-  delete process.env.GEMINI_API;
-  delete process.env.OPENROUTER_API;
-  delete process.env.AI_IMAGE_FILTER_MODEL;
   delete process.env.AI_IMAGE_FILTER;
 });
 
 afterEach(() => {
-  restoreEnv("GEMINI_API", savedEnv.gemini);
-  restoreEnv("OPENROUTER_API", savedEnv.openrouter);
-  restoreEnv("AI_IMAGE_FILTER_MODEL", savedEnv.filterModel);
-  restoreEnv("AI_IMAGE_FILTER", savedEnv.filter);
-  clearAiImageCache();
+  if (savedFilter === undefined) delete process.env.AI_IMAGE_FILTER;
+  else process.env.AI_IMAGE_FILTER = savedFilter;
 });
 
 describe("AI image metadata", () => {
@@ -127,61 +94,7 @@ describe("AI image metadata", () => {
   });
 });
 
-describe("AI image provider", () => {
-  it("uses OpenRouter when configured", async () => {
-    process.env.OPENROUTER_API = "openrouter-key";
-    const calls: string[] = [];
-    const fakeFetch = (async (input: unknown) => {
-      calls.push(String(input));
-      return openRouterVerdict("human");
-    }) as typeof fetch;
-
-    const result = await classifyAiImage(Buffer.from("image"), "image/png", fakeFetch);
-
-    assert.equal(result?.provider, "Nemotron");
-    assert.equal(result?.verdict, "human");
-    assert.equal(calls.length, 1);
-    assert.match(calls[0] ?? "", /openrouter\.ai/);
-  });
-
-  it("ignores GEMINI_API when OPENROUTER_API is missing", async () => {
-    process.env.GEMINI_API = "gemini-key";
-    let called = false;
-    const fakeFetch = (async () => {
-      called = true;
-      return new Response();
-    }) as typeof fetch;
-
-    assert.equal(await classifyAiImage(Buffer.from("image"), "image/png", fakeFetch), null);
-    assert.equal(called, false);
-  });
-
-  it("returns null when OpenRouter fails", async () => {
-    process.env.OPENROUTER_API = "openrouter-key";
-    const fakeFetch = (async () => new Response("down", { status: 503 })) as typeof fetch;
-
-    assert.equal(await classifyAiImage(Buffer.from("image"), "image/png", fakeFetch), null);
-  });
-
-  it("returns null when no provider is configured", async () => {
-    assert.equal(await classifyAiImage(Buffer.from("image"), "image/png"), null);
-  });
-
-  it("caches a verdict for the same image key", async () => {
-    process.env.OPENROUTER_API = "openrouter-key";
-    let calls = 0;
-    const fakeFetch = (async () => {
-      calls += 1;
-      return openRouterVerdict("human");
-    }) as typeof fetch;
-
-    const first = await classifyAiImageWithCache("pinterest:1", Buffer.from("image"), "image/png", fakeFetch);
-    const second = await classifyAiImageWithCache("pinterest:1", Buffer.from("image"), "image/png", fakeFetch);
-
-    assert.deepEqual(second, first);
-    assert.equal(calls, 1);
-  });
-
+describe("AI image filter", () => {
   it("enables the filter by default and honors the off switch", () => {
     assert.equal(isAiImageFilterEnabled(), true);
     process.env.AI_IMAGE_FILTER = "off";
@@ -189,78 +102,56 @@ describe("AI image provider", () => {
     process.env.AI_IMAGE_FILTER = "on";
     assert.equal(isAiImageFilterEnabled(), true);
   });
-});
 
-describe("AI image candidate filter", () => {
-  it("rejects metadata signals before calling a vision model", async () => {
-    process.env.OPENROUTER_API = "openrouter-key";
-    let calls = 0;
-    const fakeFetch = (async () => {
-      calls += 1;
-      return openRouterVerdict("human");
-    }) as typeof fetch;
-
+  it("rejects metadata signals and keeps clean images", async () => {
     const result = await filterAiImageCandidates([
       {
-        key: "ai-parameters",
         buffer: pngWithText("parameters", "Steps: 20, Sampler: Euler a, CFG scale: 7, Seed: 1"),
         value: "ai-parameters",
       },
       {
-        key: "clean",
         buffer: pngWithText("Software", "Adobe Photoshop"),
         value: "clean",
       },
       {
-        key: "ai-comment",
         buffer: pngWithText("Comment", "Made with Midjourney"),
         value: "ai-comment",
       },
-    ], { limit: 3, concurrency: 2, fetchImpl: fakeFetch });
+    ], { limit: 3 });
 
     assert.deepEqual(result.kept.map((item) => item.value), ["clean"]);
     assert.equal(result.rejectedMetadata, 2);
-    assert.equal(result.rejectedVision, 0);
-    assert.equal(result.kept[0]?.classification?.verdict, "human");
-    assert.equal(result.kept[0]?.degraded, false);
-    assert.equal(result.degraded, false);
-    assert.equal(calls, 1);
+    assert.deepEqual(result.kept[0]?.metadata, { flagged: false, signals: [] });
   });
 
-  it("rejects a candidate when the vision model says it is AI", async () => {
-    process.env.OPENROUTER_API = "openrouter-key";
-    const fakeFetch = (async () => openRouterVerdict("ai")) as typeof fetch;
+  it("keeps clean images without calling any network service", async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return new Response();
+    }) as typeof fetch;
 
-    const result = await filterAiImageCandidates([
-      { key: "clean", buffer: pngWithText("Software", "Adobe Photoshop"), value: "clean" },
-    ], { limit: 4, fetchImpl: fakeFetch });
+    try {
+      const result = await filterAiImageCandidates([
+        { buffer: pngWithText("Software", "Adobe Photoshop"), value: "clean" },
+      ], { limit: 4 });
 
-    assert.equal(result.kept.length, 0);
-    assert.equal(result.rejectedMetadata, 0);
-    assert.equal(result.rejectedVision, 1);
-    assert.equal(result.degraded, false);
+      assert.deepEqual(result.kept.map((item) => item.value), ["clean"]);
+      assert.equal(result.rejectedMetadata, 0);
+      assert.equal(calls, 0);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
-  it("keeps metadata-clean images when OpenRouter is unavailable", async () => {
-    const result = await filterAiImageCandidates([
-      { key: "clean", buffer: pngWithText("Software", "Adobe Photoshop"), value: "clean" },
-      { key: "ai", buffer: pngWithText("Comment", "Made with Midjourney"), value: "ai" },
-    ], { limit: 4 });
-
-    assert.deepEqual(result.kept.map((item) => item.value), ["clean"]);
-    assert.equal(result.kept[0]?.degraded, true);
-    assert.equal(result.degraded, true);
-    assert.equal(result.rejectedMetadata, 1);
-  });
-
-  it("bypasses metadata and vision when the filter is off", async () => {
+  it("bypasses metadata when the filter is off", async () => {
     process.env.AI_IMAGE_FILTER = "off";
     const result = await filterAiImageCandidates([
-      { key: "ai", buffer: pngWithText("Comment", "Made with Midjourney"), value: "ai" },
+      { buffer: pngWithText("Comment", "Made with Midjourney"), value: "ai" },
     ], { limit: 4 });
 
     assert.deepEqual(result.kept.map((item) => item.value), ["ai"]);
     assert.equal(result.rejectedMetadata, 0);
-    assert.equal(result.degraded, false);
   });
 });

@@ -56,11 +56,6 @@ export function isAiImageFilterEnabled(): boolean {
   return !["off", "false", "0", "no", "n", "disable", "disabled"].includes(value);
 }
 
-export function getAiImageFilterModel(): string {
-  const value = process.env.AI_IMAGE_FILTER_MODEL?.trim();
-  return value && value.length > 0 ? value : "nvidia/nemotron-3.5-super-vl:free";
-}
-
 // === WhatsApp + anti-abuse configuration ===
 
 // Turns any phone-like value ("+62 812-345", "62812...") into plain digits, or

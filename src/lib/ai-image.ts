@@ -1,26 +1,7 @@
 import { inflateSync } from "node:zlib";
-import { getAiImageFilterModel, isAiImageFilterEnabled } from "./config.js";
+import { isAiImageFilterEnabled } from "./config.js";
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const CACHE_MAX = 500;
-const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
-const VISION_TIMEOUT_MS = 12_000;
-
-const VISION_PROMPT = `Periksa apakah gambar ini dihasilkan oleh AI generatif, seperti Stable Diffusion, Midjourney, DALL-E, NovelAI, atau ComfyUI, atau dibuat manusia.
-Tanda yang perlu diperhatikan: anatomi tangan dan wajah, tekstur kulit dan rambut, simetri, pencahayaan, latar, detail aksesori, serta gaya ilustrasi yang khas model gambar AI.
-Jawab hanya dengan JSON: {"verdict":"ai|human|uncertain","reason":"alasan singkat"}.
-Gunakan "human" untuk foto asli, lukisan, atau ilustrasi buatan manusia. Gunakan "uncertain" hanya jika bukti tidak cukup.`;
-
-type FetchLike = typeof fetch;
-type ProviderName = "Nemotron";
-type Verdict = "ai" | "human" | "uncertain";
-
-export interface AiImageClassification {
-  verdict: Verdict;
-  provider: ProviderName;
-  reason: string | null;
-}
 
 export interface AiImageMetadata {
   flagged: boolean;
@@ -28,164 +9,22 @@ export interface AiImageMetadata {
 }
 
 export interface AiImageCheckInput<T> {
-  key: string;
   buffer: Buffer;
-  mimeType?: string;
   value: T;
 }
 
 export interface KeptAiImage<T> {
   value: T;
   metadata: AiImageMetadata;
-  classification: AiImageClassification | null;
-  degraded: boolean;
 }
 
 export interface AiImageFilterResult<T> {
   kept: KeptAiImage<T>[];
   rejectedMetadata: number;
-  rejectedVision: number;
-  degraded: boolean;
 }
 
 export interface AiImageFilterOptions {
   limit?: number;
-  concurrency?: number;
-  fetchImpl?: FetchLike;
-}
-
-const classificationCache = new Map<string, { expires: number; value: AiImageClassification }>();
-
-function readCache(key: string): AiImageClassification | null {
-  const entry = classificationCache.get(key);
-  if (!entry) return null;
-  if (entry.expires <= Date.now()) {
-    classificationCache.delete(key);
-    return null;
-  }
-  return entry.value;
-}
-
-function writeCache(key: string, value: AiImageClassification): void {
-  if (classificationCache.size >= CACHE_MAX) {
-    const oldest = classificationCache.keys().next().value;
-    if (oldest !== undefined) classificationCache.delete(oldest);
-  }
-  classificationCache.set(key, { expires: Date.now() + CACHE_TTL_MS, value });
-}
-
-export function clearAiImageCache(): void {
-  classificationCache.clear();
-}
-
-function parseClassification(raw: string, provider: ProviderName): AiImageClassification {
-  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-  let record: Record<string, unknown> | null = null;
-
-  try {
-    const parsed = JSON.parse(cleaned) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      record = parsed as Record<string, unknown>;
-    }
-  } catch {
-    const match = /\{[\s\S]*\}/.exec(cleaned);
-    if (match) {
-      try {
-        const parsed = JSON.parse(match[0]) as unknown;
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          record = parsed as Record<string, unknown>;
-        }
-      } catch {
-        // The provider answered outside the requested JSON shape.
-      }
-    }
-  }
-
-  const verdict = record?.verdict;
-  if (verdict !== "ai" && verdict !== "human" && verdict !== "uncertain") {
-    throw new Error("Jawaban filter AI tidak valid.");
-  }
-  const reason = typeof record?.reason === "string" ? record.reason.trim().slice(0, 240) : null;
-  return { verdict, provider, reason: reason || null };
-}
-
-async function classifyWithOpenRouter(
-  apiKey: string,
-  buffer: Buffer,
-  mimeType: string,
-  fetchImpl: FetchLike,
-): Promise<AiImageClassification> {
-  const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
-    method: "POST",
-    headers: { "content-type": "application/json", Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model: getAiImageFilterModel(),
-      messages: [
-        { role: "system", content: "Kamu memeriksa apakah sebuah gambar dibuat AI. Jawab hanya dengan JSON." },
-        {
-          role: "user",
-          content: [
-            { type: "text", text: VISION_PROMPT },
-            {
-              type: "image_url",
-              image_url: { url: `data:${mimeType};base64,${buffer.toString("base64")}` },
-            },
-          ],
-        },
-      ],
-      max_tokens: 160,
-      temperature: 0,
-    }),
-    signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`OpenRouter HTTP ${response.status}`);
-
-  const data = await response.json() as {
-    choices?: Array<{ message?: { content?: unknown } }>;
-  };
-  const content = data.choices?.[0]?.message?.content;
-  const text = typeof content === "string"
-    ? content
-    : Array.isArray(content)
-      ? content
-        .map((part) => part && typeof part === "object" && typeof (part as { text?: unknown }).text === "string"
-          ? (part as { text: string }).text
-          : "")
-        .join("")
-      : "";
-  return parseClassification(text, "Nemotron");
-}
-
-export async function classifyAiImage(
-  buffer: Buffer,
-  mimeType: string = sniffImageMime(buffer),
-  fetchImpl: FetchLike = fetch,
-): Promise<AiImageClassification | null> {
-  if (buffer.length === 0 || buffer.length > MAX_IMAGE_BYTES) return null;
-
-  const openRouterKey = process.env.OPENROUTER_API?.trim();
-  if (openRouterKey) {
-    try {
-      return await classifyWithOpenRouter(openRouterKey, buffer, mimeType, fetchImpl);
-    } catch {
-      // OpenRouter is unavailable.
-    }
-  }
-
-  return null;
-}
-
-export async function classifyAiImageWithCache(
-  key: string,
-  buffer: Buffer,
-  mimeType: string = sniffImageMime(buffer),
-  fetchImpl: FetchLike = fetch,
-): Promise<AiImageClassification | null> {
-  const cached = readCache(key);
-  if (cached) return cached;
-  const result = await classifyAiImage(buffer, mimeType, fetchImpl);
-  if (result) writeCache(key, result);
-  return result;
 }
 
 export function sniffImageMime(buffer: Buffer): string {
@@ -371,101 +210,35 @@ export function detectAiImageMetadata(buffer: Buffer): AiImageMetadata {
   return { flagged: signals.size > 0, signals: [...signals].slice(0, 4) };
 }
 
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  work: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const workers = Math.min(concurrency, items.length);
-  await Promise.all(Array.from({ length: workers }, async () => {
-    while (true) {
-      const index = next;
-      next += 1;
-      if (index >= items.length) return;
-      results[index] = await work(items[index]!);
-    }
-  }));
-  return results;
-}
-
 export async function filterAiImageCandidates<T>(
   inputs: AiImageCheckInput<T>[],
   options: AiImageFilterOptions = {},
 ): Promise<AiImageFilterResult<T>> {
   const limit = Math.max(0, Math.floor(options.limit ?? 4));
-  const concurrency = Math.max(1, Math.min(Math.floor(options.concurrency ?? 2), 4));
 
   if (!isAiImageFilterEnabled() || limit === 0) {
     return {
       kept: inputs.slice(0, limit).map((input) => ({
         value: input.value,
         metadata: { flagged: false, signals: [] },
-        classification: null,
-        degraded: false,
       })),
       rejectedMetadata: 0,
-      rejectedVision: 0,
-      degraded: false,
     };
   }
 
-  const checked = await mapWithConcurrency(inputs, concurrency, async (input) => {
-    try {
-      const metadata = detectAiImageMetadata(input.buffer);
-      if (metadata.flagged) {
-        return { input, metadata, classification: null, status: "metadata" as const, degraded: false };
-      }
-
-      const classification = await classifyAiImageWithCache(
-        input.key,
-        input.buffer,
-        input.mimeType ?? sniffImageMime(input.buffer),
-        options.fetchImpl,
-      );
-      if (!classification) {
-        return { input, metadata, classification: null, status: "kept" as const, degraded: true };
-      }
-      if (classification.verdict === "ai") {
-        return { input, metadata, classification, status: "vision" as const, degraded: false };
-      }
-      return { input, metadata, classification, status: "kept" as const, degraded: false };
-    } catch {
-      return {
-        input,
-        metadata: { flagged: false, signals: [] },
-        classification: null,
-        status: "kept" as const,
-        degraded: true,
-      };
-    }
-  });
-
   let rejectedMetadata = 0;
-  let rejectedVision = 0;
-  let degraded = false;
   const kept: KeptAiImage<T>[] = [];
 
-  for (const result of checked) {
-    if (result.status === "metadata") {
+  for (const input of inputs) {
+    const metadata = detectAiImageMetadata(input.buffer);
+    if (metadata.flagged) {
       rejectedMetadata += 1;
       continue;
     }
-    if (result.status === "vision") {
-      rejectedVision += 1;
-      continue;
-    }
     if (kept.length < limit) {
-      if (result.degraded) degraded = true;
-      kept.push({
-        value: result.input.value,
-        metadata: result.metadata,
-        classification: result.classification,
-        degraded: result.degraded,
-      });
+      kept.push({ value: input.value, metadata });
     }
   }
 
-  return { kept, rejectedMetadata, rejectedVision, degraded };
+  return { kept, rejectedMetadata };
 }
