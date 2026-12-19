@@ -1,5 +1,5 @@
 import { logCommandError } from "../../../lib/command-error.js";
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { decodeQr, generateQr } from "../../../lib/qr.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";

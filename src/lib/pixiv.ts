@@ -164,15 +164,6 @@ export async function searchIllusts(
   return selectPixivIllusts(data.illusts ?? [], nsfw, limit, excludeAi);
 }
 
-export async function searchIllust(
-  refreshToken: string,
-  word: string,
-  nsfw: boolean = false,
-): Promise<PixivIllust | null> {
-  const [illust] = await searchIllusts(refreshToken, word, nsfw, 1, false);
-  return illust ?? null;
-}
-
 export async function downloadIllust(imageUrl: string): Promise<Buffer> {
   const res = await fetch(imageUrl, {
     headers: { Referer: IMAGE_REFERER, "User-Agent": USER_AGENT },

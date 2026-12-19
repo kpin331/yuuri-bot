@@ -5,7 +5,6 @@ import {
   isNsfwEnabled,
   setNsfwEnabled,
 } from "../src/lib/nsfw-setting.js";
-import { isPixivNsfwEnabled, setPixivNsfw } from "../src/lib/pixiv-settings.js";
 import { findCommand } from "../src/platform/whatsapp/commands/index.js";
 import { pixivCommand } from "../src/platform/whatsapp/commands/pixiv.js";
 import { handleIncoming } from "../src/platform/whatsapp/router.js";
@@ -88,13 +87,6 @@ describe("global NSFW setting", () => {
 
     setNsfwEnabled(false);
     assert.equal(isNsfwEnabled(), false);
-  });
-
-  it("keeps the old pixiv-settings exports wired to the global setting", () => {
-    assert.equal(isPixivNsfwEnabled(), false);
-    assert.equal(setPixivNsfw(true), true);
-    assert.equal(isPixivNsfwEnabled(), true);
-    assert.equal(isNsfwEnabled(), true);
   });
 
   it("registers $nsfw as an owner-only command and toggles the setting", async () => {

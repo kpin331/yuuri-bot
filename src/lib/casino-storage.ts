@@ -300,12 +300,6 @@ export function clearBlackjack(userId: string): void {
   getDb()?.prepare("DELETE FROM casino_blackjack WHERE user_id = ?").run(userId);
 }
 
-export function getAwardedLevel(platform: string, chatId: string, userId: string): number {
-  const row = getDb()?.prepare("SELECT awarded_level FROM level_points WHERE platform=? AND chat_id=? AND user_id=?")
-    .get(platform, chatId, userId);
-  return row ? Number(row.awarded_level) : 1;
-}
-
 export function awardLevels(
   platform: string,
   chatId: string,

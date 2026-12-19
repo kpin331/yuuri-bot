@@ -21,9 +21,8 @@ test("download flags are scoped to Facebook and Instagram", () => {
   assert.equal(parseWaDownload(".dl https://x.com/a", "", null).resolution, null);
   assert.equal(parseWaDownload(".fb https://fb.watch/a?x=-hd", "", "fb").resolution, 720);
   for (const command of ["fb", "ig", "dl"]) {
-    assert.match(formatCommandHelp(command, "whatsapp", "!"), /720p.*1080p.*-hd/);
-    assert.ok(formatCommandHelp(command, "whatsapp", "!").includes(`!${command} -hd`));
-    assert.doesNotMatch(formatCommandHelp(command, "telegram"), /-hd/);
+    assert.match(formatCommandHelp(command, "!"), /720p.*1080p.*-hd/);
+    assert.ok(formatCommandHelp(command, "!").includes(`!${command} -hd`));
   }
 });
 

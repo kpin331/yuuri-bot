@@ -7,7 +7,3 @@ export function greetingForTime(now: number = Date.now()): string {
   if (hour >= 15 && hour < 18) return "sore";
   return "malam";
 }
-
-export function startMessage(name: string, commandCount: number, level: number): string {
-  return `Selamat ${greetingForTime()}, ${name}.\nJumlah command tersedia: ${commandCount}\nLevel kamu: ${level}\n\nKetik help untuk menampilkan semua command.`;
-}

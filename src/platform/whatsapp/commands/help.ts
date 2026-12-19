@@ -8,6 +8,6 @@ export const commandHelpCommand: WaCommand = {
   aliases: ["cara_pakai"],
   free: true,
   run: async ({ message, args }) => {
-    await sendText(replyTo(message), formatCommandHelp(args, "whatsapp", getCommandPrefix()));
+    await sendText(replyTo(message), formatCommandHelp(args, getCommandPrefix()));
   },
 };

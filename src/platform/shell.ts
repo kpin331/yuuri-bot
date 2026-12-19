@@ -2,7 +2,7 @@ import { randomInt, timingSafeEqual } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { setRemainingQuotaForKnownUsers } from "../core/access.js";
-import { getAdminQuota, getDefaultQuota, isOwner } from "../lib/config.js";
+import { getAdminQuota, getDefaultQuota } from "../lib/config.js";
 import { logCommandError } from "../lib/command-error.js";
 import { exec } from "../lib/exec.js";
 import { writeLog } from "../lib/runtime.js";

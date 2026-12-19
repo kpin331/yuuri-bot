@@ -38,20 +38,10 @@ const VIDEO_EXT = new Set([
   ".ts",
 ]);
 
-const PHOTO_MIME_PREFIX = "image/";
-const VIDEO_MIME_PREFIX = "video/";
-
 export function kindFromExtension(path: string): MediaKind | null {
   const ext = extname(path).toLowerCase();
   if (PHOTO_EXT.has(ext)) return "photo";
   if (VIDEO_EXT.has(ext)) return "video";
-  return null;
-}
-
-export function kindFromMime(mime: string | undefined): MediaKind | null {
-  if (!mime) return null;
-  if (mime.startsWith(PHOTO_MIME_PREFIX)) return "photo";
-  if (mime.startsWith(VIDEO_MIME_PREFIX)) return "video";
   return null;
 }
 

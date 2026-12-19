@@ -5,7 +5,6 @@ import { TOOLS } from "./tools.js";
 
 // Sticker size budgets.
 const STATIC_LIMIT = 512 * 1024;
-const VIDEO_LIMIT = 256 * 1024;
 // WhatsApp animated stickers are animated WebP, capped at 1 MB.
 const WA_ANIMATED_LIMIT = 1024 * 1024;
 const WA_STICKER_SECONDS = "3";
@@ -46,55 +45,6 @@ export async function makeStaticSticker(input: string, output: string): Promise<
       throw new Error(`Gagal membuat stiker dengan ffmpeg: ${stderr.trim()}`);
     }
     if ((await sizeOf(output)) <= STATIC_LIMIT) return;
-  }
-}
-
-// Converts a short video into a 512x512 animated WebP sticker, lowering the
-// bitrate until it fits the size budget.
-export async function makeVideoSticker(input: string, output: string): Promise<void> {
-  const presets = [
-    { bitrate: "700k", crf: "30" },
-    { bitrate: "450k", crf: "33" },
-    { bitrate: "320k", crf: "36" },
-    { bitrate: "220k", crf: "40" },
-  ];
-  for (const preset of presets) {
-    const { code, stderr } = await exec(TOOLS.ffmpeg, [
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-y",
-      "-i",
-      input,
-      "-t",
-      "3",
-      "-an",
-      "-vf",
-      "scale=512:512:force_original_aspect_ratio=decrease,format=yuva420p,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,fps=30",
-      "-c:v",
-      "libvpx-vp9",
-      "-b:v",
-      preset.bitrate,
-      "-crf",
-      preset.crf,
-      "-deadline",
-      "good",
-      "-cpu-used",
-      "2",
-      "-auto-alt-ref",
-      "0",
-      "-row-mt",
-      "1",
-      "-pix_fmt",
-      "yuva420p",
-      "-f",
-      "webm",
-      output,
-    ]);
-    if (code !== 0) {
-      throw new Error(`Gagal membuat stiker dengan ffmpeg: ${stderr.trim()}`);
-    }
-    if ((await sizeOf(output)) <= VIDEO_LIMIT) return;
   }
 }
 

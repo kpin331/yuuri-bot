@@ -10,7 +10,6 @@ import {
   parseRuntimeArgs,
   purgeSavedMedia,
   runtimeOptions,
-  saveMediaFile,
   writeLog,
 } from "../src/lib/runtime.js";
 import { exec } from "../src/lib/exec.js";
@@ -67,24 +66,6 @@ describe("runtime options", () => {
 
   it("rejects unsupported options", () => {
     assert.throws(() => parseRuntimeArgs(["--unknown"]), /Argumen tidak dikenal/);
-  });
-
-  it("creates the media directory and preserves an extension", async () => {
-    const root = await mkdtemp(join(tmpdir(), "yuuri-runtime-"));
-    try {
-      const input = join(root, "source.jpg");
-      const mediaDirectory = join(root, "Media");
-      await writeFile(input, Buffer.from("image"));
-      configureRuntime({ saveMedia: true, mediaDirectory, log: false, changelog: false, dev: false });
-      await saveMediaFile(input);
-
-      const saved = await readdir(mediaDirectory);
-      assert.equal(saved.length, 1);
-      assert.match(saved[0] ?? "", /^source-[0-9a-f-]+\.jpg$/i);
-      assert.equal((await readFile(join(mediaDirectory, saved[0]!))).toString(), "image");
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
   });
 
   it("purges only regular files directly inside the Media folder", async () => {

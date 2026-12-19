@@ -1,4 +1,4 @@
-import { appendFile, copyFile, lstat, mkdir, open, readdir, unlink, writeFile } from "node:fs/promises";
+import { appendFile, lstat, mkdir, open, readdir, unlink, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
@@ -228,17 +228,6 @@ async function syncFile(path: string): Promise<void> {
   }
 }
 
-export function saveMediaFile(path: string, name = basename(path)): Promise<void> {
-  if (!options.saveMedia) return Promise.resolve();
-  return trackMediaWrite((async () => {
-    await mkdir(options.mediaDirectory, { recursive: true });
-    const destination = mediaDestination(name);
-    await copyFile(path, destination);
-    await syncFile(destination);
-    writeLog("MEDIA", `disimpan ${destination}`);
-  })());
-}
-
 export function saveMediaBuffer(buffer: Buffer, name: string): Promise<void> {
   if (!options.saveMedia) return Promise.resolve();
   return trackMediaWrite((async () => {
@@ -255,14 +244,6 @@ export async function archiveMediaBuffer(buffer: Buffer, name: string): Promise<
     await saveMediaBuffer(buffer, name);
   } catch (error) {
     console.error(`Gagal menyimpan media ${name}:`, error);
-  }
-}
-
-export async function archiveMediaFile(path: string, name?: string): Promise<void> {
-  try {
-    await saveMediaFile(path, name);
-  } catch (error) {
-    console.error(`Gagal menyimpan media ${name ?? basename(path)}:`, error);
   }
 }
 

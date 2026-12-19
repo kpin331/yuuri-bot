@@ -6,8 +6,6 @@ import {
   getRateLimit,
   getRateWindowSeconds,
   getTimezone,
-  isAdmin,
-  isOwner,
 } from "../lib/config.js";
 import { getQuotaRow, isDatabaseReady, listQuotaRows, setQuotaRow } from "../lib/db.js";
 import { secondsUntilNextMidnight, tzDateKey } from "./time.js";

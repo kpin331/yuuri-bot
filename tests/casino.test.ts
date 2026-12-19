@@ -224,13 +224,11 @@ describe("virtual casino and points", () => {
       Math.random = () => 0;
       playCasino("roulette", "100000000 0", "max");
       assert.equal(getWallet("max")!.balance, 3_600_100_000);
-      for (const platform of ["telegram", "whatsapp"] as const) {
-        for (const game of ["slot", "coin", "roulette", "blackjack"]) {
-          const help = formatCommandHelp(game, platform);
-          assert.match(help, /Rp100[\s\S]*tanpa batas maksimum/i);
-          assert.doesNotMatch(help, /Rp50\.000\.000/);
-          assert.doesNotMatch(help, /common|55%|65%/i);
-        }
+      for (const game of ["slot", "coin", "roulette", "blackjack"]) {
+        const help = formatCommandHelp(game);
+        assert.match(help, /Rp100[\s\S]*tanpa batas maksimum/i);
+        assert.doesNotMatch(help, /Rp50\.000\.000/);
+        assert.doesNotMatch(help, /common|55%|65%/i);
       }
     } finally { Math.random = original; }
   });

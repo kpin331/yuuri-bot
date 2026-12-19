@@ -134,7 +134,7 @@ describe("whatsapp .info statistics", () => {
         `Total command di bot: ${allCommands().length.toLocaleString("id-ID")}`,
       ].join("\n"),
     );
-    assert.match(formatCommandHelp("info", "whatsapp"), /Command: info/);
+    assert.match(formatCommandHelp("info"), /Command: info/);
   });
 
   it("records group chats when the router handles group messages", async () => {
