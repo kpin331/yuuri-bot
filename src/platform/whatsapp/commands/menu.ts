@@ -161,6 +161,7 @@ function ownerItems(p: string): Item[] {
     { name: "picheader", label: `${p}picheader — Kirim atau balas foto untuk mengganti gambar menu (pemilik)` },
     { name: "ts-test", label: "$ts-test - Jalankan semua tes, kirim output dan durasinya (khusus pemilik)" },
     { name: "sys", label: "$sys — Tampilkan info sistem (khusus pemilik)" },
+    { name: "status", label: `${p}status - Cek perangkat host dan status layanan API (khusus pemilik)` },
     { name: "purge", label: "$purge - Hapus file media di folder Media (khusus pemilik)" },
     { name: "chance", label: `${p}chance <0-100> - Atur peluang menang judi (khusus pemilik)` },
     { name: "broadcast", label: "$bc <pesan> - Siarkan ke grup ALLOWED_GROUPS (khusus pemilik, chat pribadi)" },

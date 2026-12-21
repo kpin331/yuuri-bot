@@ -167,7 +167,7 @@ async function requestReply(
     : 'Balas hanya dengan objek JSON {"reply":"teks balasan","stickerName":"none atau nama stiker"}. Tanpa Markdown.';
   const url = "https://openrouter.ai/api/v1/chat/completions";
   const body = {
-    model: process.env.OPENROUTER_MODEL?.trim() || "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+    model: getOpenRouterModel(),
     messages: [
       { role: "system", content: `${instruction}\n${responseFormat}` },
       ...history.map(message => ({
@@ -243,6 +243,30 @@ async function requestReply(
     ]);
   }
   return { text, stickerName };
+}
+
+const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free";
+
+export function getOpenRouterModel(): string {
+  return process.env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL;
+}
+
+export async function probeOpenRouter(
+  signal: AbortSignal,
+  fetchImpl: typeof fetch = fetch,
+): Promise<number | null> {
+  const apiKey = process.env.OPENROUTER_API?.trim();
+  if (!apiKey) return null;
+  const response = await fetchImpl("https://openrouter.ai/api/v1/key", {
+    method: "GET",
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    signal,
+  });
+  await response.body?.cancel().catch(() => undefined);
+  return response.status;
 }
 
 export async function generateGeminiReply(

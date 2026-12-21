@@ -153,6 +153,7 @@ Command berikut khusus pemilik.
 | `$aireset` | Menghapus riwayat percakapan AI sesuai cakupan yang dipilih. |
 | `$add-personality`, `$switch-personality` | Menyimpan persona AI atau mengaktifkan persona lain. Pergantian persona mereset riwayat AI semua chat. |
 | `$sys` | Menampilkan informasi sistem host bot. |
+| `.status` | Menampilkan perangkat host bot (Windows atau Termux) serta status langsung OpenRouter, Gelbooru, dan Danbooru, ditambah status konfigurasi Pixiv dan Spotify. |
 | `.chance` | Mengatur peluang menang semua permainan kasino virtual dari 0 sampai 100 persen. Khusus pemilik. |
 | `$nsfw on\|off\|true\|false` | Mengatur mode NSFW global untuk `.pixiv`, `.gelbooru`, dan `.danbooru`. Bawaan nonaktif sehingga hanya rating aman yang diizinkan. Tersimpan di `bot_settings` dan khusus pemilik. |
 | `$purge` | Menghapus file media dari folder penyimpanan media bot. |

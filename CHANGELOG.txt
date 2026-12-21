@@ -5,6 +5,7 @@ ubah:
 - Command .owner kini selalu mengirim kontak K'pin sebagai pemilik asli Yuuri Bot, memakai foto profilnya sebagai header.
 - Video .burik memakai bitrate rendah 15 kbps pada 640×480 8 fps, dengan filter warna, noise, dan audio 8 kHz.
 tambah:
+- Command .status khusus pemilik untuk melihat perangkat host, status layanan API, dan status konfigurasi Pixiv serta Spotify.
 - Command .owner untuk mengirim kontak WhatsApp pemilik dari OWNER_NUMBER dan OWNER_NUMBERS.
 - Command .aiask (alias .ask) untuk bertanya langsung ke AI, memakai 1 kuota per jawaban.
 - Command .nyerah untuk mengakhiri ronde Wordle dan melihat jawabannya.

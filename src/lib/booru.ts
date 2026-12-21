@@ -328,6 +328,35 @@ function normalizeDanbooruPost(raw: DanbooruRawPost): BooruPost | null {
   return result;
 }
 
+function buildGelbooruUrl(tags: string, limit: number): URL {
+  const url = new URL("https://gelbooru.com/index.php");
+  url.searchParams.set("page", "dapi");
+  url.searchParams.set("s", "post");
+  url.searchParams.set("q", "index");
+  url.searchParams.set("json", "1");
+  url.searchParams.set("tags", tags);
+  url.searchParams.set("limit", String(limit));
+
+  const apiKey = getGelbooruApiKey();
+  const userId = getGelbooruUserId();
+  if (apiKey) url.searchParams.set("api_key", apiKey);
+  if (userId) url.searchParams.set("user_id", userId);
+  return url;
+}
+
+export async function probeGelbooru(
+  signal: AbortSignal,
+  fetchImpl: FetchLike = fetch,
+): Promise<number> {
+  const url = buildGelbooruUrl(booruRatingTag("gelbooru", "aman"), 1);
+  const response = await fetchImpl(url, {
+    headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+    signal,
+  });
+  await response.body?.cancel().catch(() => undefined);
+  return response.status;
+}
+
 export async function searchGelbooru(
   tags: string[],
   rating: BooruRating,
@@ -335,18 +364,7 @@ export async function searchGelbooru(
 ): Promise<BooruPost[]> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const limit = options.limit ?? DEFAULT_LIMIT;
-  const url = new URL("https://gelbooru.com/index.php");
-  url.searchParams.set("page", "dapi");
-  url.searchParams.set("s", "post");
-  url.searchParams.set("q", "index");
-  url.searchParams.set("json", "1");
-  url.searchParams.set("tags", buildBooruQueryTags(tags, rating, "gelbooru"));
-  url.searchParams.set("limit", String(limit));
-
-  const apiKey = getGelbooruApiKey();
-  const userId = getGelbooruUserId();
-  if (apiKey) url.searchParams.set("api_key", apiKey);
-  if (userId) url.searchParams.set("user_id", userId);
+  const url = buildGelbooruUrl(buildBooruQueryTags(tags, rating, "gelbooru"), limit);
 
   const response = await fetchImpl(url, {
     headers: { Accept: "application/json", "User-Agent": USER_AGENT },
@@ -371,17 +389,14 @@ export async function searchGelbooru(
     .slice(0, limit);
 }
 
-export async function searchDanbooru(
-  tags: string[],
-  rating: BooruRating,
-  options: BooruFetchOptions = {},
-): Promise<BooruPost[]> {
-  const fetchImpl = options.fetchImpl ?? danbooruFetch;
-  const limit = options.limit ?? DEFAULT_LIMIT;
+function buildDanbooruUrl(tags: string, limit: number): URL {
   const url = new URL("https://danbooru.donmai.us/posts.json");
-  url.searchParams.set("tags", buildBooruQueryTags(tags, rating, "danbooru"));
+  url.searchParams.set("tags", tags);
   url.searchParams.set("limit", String(limit));
+  return url;
+}
 
+function buildDanbooruHeaders(): Record<string, string> {
   const username = getDanbooruUsername();
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -391,9 +406,33 @@ export async function searchDanbooru(
   if (username && apiKey) {
     headers.Authorization = `Basic ${Buffer.from(`${username}:${apiKey}`, "utf8").toString("base64")}`;
   }
+  return headers;
+}
+
+export async function probeDanbooru(
+  signal: AbortSignal,
+  fetchImpl: FetchLike = danbooruFetch,
+): Promise<number> {
+  const url = buildDanbooruUrl(booruRatingTag("danbooru", "aman"), 1);
+  const response = await fetchImpl(url, {
+    headers: buildDanbooruHeaders(),
+    signal,
+  });
+  await response.body?.cancel().catch(() => undefined);
+  return response.status;
+}
+
+export async function searchDanbooru(
+  tags: string[],
+  rating: BooruRating,
+  options: BooruFetchOptions = {},
+): Promise<BooruPost[]> {
+  const fetchImpl = options.fetchImpl ?? danbooruFetch;
+  const limit = options.limit ?? DEFAULT_LIMIT;
+  const url = buildDanbooruUrl(buildBooruQueryTags(tags, rating, "danbooru"), limit);
 
   const response = await fetchImpl(url, {
-    headers,
+    headers: buildDanbooruHeaders(),
     signal: AbortSignal.timeout(API_TIMEOUT_MS),
   });
   if (!response.ok) throw new Error(`Pencarian Danbooru gagal (HTTP ${response.status})`);

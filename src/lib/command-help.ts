@@ -76,6 +76,7 @@ const ENTRIES: HelpEntry[] = [
   { name: "bangroup", whatsapp: ["{{p}}bangroup <nomor> [-d<hari>|-h<jam>|<detik>] (atau balas pesan)"], description: "Memblokir pengguna selama durasi yang dipilih dan menghapus pesannya di semua grup. Durasi bawaan 3 hari; hanya admin atau pemilik.", example: "{{p}}bangroup 6281234567890 -d7" },
   { name: "unban", whatsapp: ["{{p}}unban <nomor> (atau balas pesan)"], description: "Membuka blokir pengguna. Hanya admin atau pemilik.", example: "{{p}}unban 6281234567890" },
   { name: "sys", whatsapp: ["$sys"], description: "Menampilkan laporan sistem. Khusus pemilik bot." },
+  { name: "status", whatsapp: ["{{p}}status"], description: "Menampilkan perangkat host bot (Windows atau Termux) serta status langsung OpenRouter, Gelbooru, dan Danbooru, ditambah status konfigurasi Pixiv dan Spotify. Khusus pemilik bot.", example: "{{p}}status" },
   { name: "ts-test", whatsapp: ["{{p}}ts-test", "$ts-test"], description: "Menjalankan seluruh tes dan mengirim output serta durasinya. Khusus pemilik bot." },
   { name: "purge", whatsapp: ["$purge"], description: "Menghapus semua file media biasa yang tersimpan langsung di folder Media. Folder dan subfolder tetap ada. Khusus pemilik bot." },
   { name: "toggle", whatsapp: ["!<command> on|off", "$toggle <command> on|off (pemilik)"], description: "Mengaktifkan atau menonaktifkan command. Admin memakai !; pemilik dapat memakai $toggle." , example: "!pin off" },
