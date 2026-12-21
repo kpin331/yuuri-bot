@@ -25,7 +25,7 @@ export const burikCommand: WaCommand = {
       const dir = await makeTempDir("wa-burik");
       try {
         const input = join(dir, `input${media.ext}`);
-        const fileName = media.kind === "image" ? "burik.jpg" : "burik.mp4";
+        const fileName = media.kind === "image" ? "burik.jpg" : "burik.3gp";
         const output = join(dir, fileName);
         await writeFile(input, await downloadMedia(source, message.sock));
 
@@ -36,7 +36,7 @@ export const burikCommand: WaCommand = {
         } else {
           await burikVideo(input, output);
           const result = await readFile(output);
-          await sendVideo(reply, result, `Video burik 640×480 8 fps (${formatBytes(result.length)}).`, fileName);
+          await sendVideo(reply, result, `Video burik 176×144 8 fps 3GP (${formatBytes(result.length)}).`, fileName);
         }
       } catch (error) {
         logCommandError("whatsapp .burik", error);

@@ -3,7 +3,7 @@ ubah:
 - Menu WhatsApp menampilkan baris donasi DANA/GoPay dari OWNER_NUMBER atau BOT_DONATION, serta tautan repositori bot.
 - .wordle diberi label (Alpha) di menu dan pesan mulai.
 - Command .owner kini selalu mengirim kontak K'pin sebagai pemilik asli Yuuri Bot, memakai foto profilnya sebagai header.
-- Video .burik memakai bitrate rendah 15 kbps pada 640×480 8 fps, dengan filter warna, noise, dan audio 8 kHz.
+- Video .burik memakai 3GP 176×144 8 fps dengan bitrate video 35 kbps, batas 45 kbps, filter warna dan noise, serta audio AAC 16 kbps 11025 Hz.
 tambah:
 - Command .status khusus pemilik untuk melihat perangkat host, status layanan API, dan status konfigurasi Pixiv serta Spotify.
 - Command .owner untuk mengirim kontak WhatsApp pemilik dari OWNER_NUMBER dan OWNER_NUMBERS.

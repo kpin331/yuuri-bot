@@ -2,16 +2,17 @@ import { exec } from "./exec.js";
 import { TOOLS } from "./tools.js";
 
 const PHOTO_MAX = 176;
-const VIDEO_LOW_WIDTH = 96;
-const VIDEO_LOW_HEIGHT = 72;
-const VIDEO_WIDTH = 640;
-const VIDEO_HEIGHT = 480;
+const VIDEO_WIDTH = 176;
+const VIDEO_HEIGHT = 144;
 const VIDEO_FPS = 8;
-const VIDEO_BITRATE = "15k";
+const VIDEO_BITRATE = "35k";
+const VIDEO_MAXRATE = "45k";
+const VIDEO_BUFSIZE = "70k";
+const VIDEO_GOP = "16";
+const VIDEO_AUDIO_BITRATE = "16k";
+const VIDEO_AUDIO_RATE = "11025";
 const VIDEO_TIMEOUT_MS = 120_000;
-const VIDEO_FILTER = `scale=${VIDEO_LOW_WIDTH}:${VIDEO_LOW_HEIGHT}:flags=bilinear,fps=${VIDEO_FPS},eq=contrast=1.5:saturation=1.8,noise=alls=30:allf=t,scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:flags=neighbor`;
-const VIDEO_AUDIO_FILTER =
-  "highpass=f=400,lowpass=f=2800,acrusher=bits=4:mix=0.8:samples=10,volume=2";
+const VIDEO_FILTER = `fps=${VIDEO_FPS},scale=${VIDEO_WIDTH}:${VIDEO_HEIGHT}:flags=neighbor,noise=alls=35:allf=t+u,eq=contrast=1.4:saturation=0.55:brightness=-0.04`;
 
 export function burikPhotoArgs(input: string, output: string): string[] {
   return [
@@ -50,38 +51,32 @@ export function burikVideoArgs(input: string, output: string): string[] {
     VIDEO_FILTER,
     "-c:v",
     "libx264",
-    "-profile:v",
-    "baseline",
     "-preset",
     "ultrafast",
+    "-profile:v",
+    "baseline",
+    "-pix_fmt",
+    "yuv420p",
     "-b:v",
     VIDEO_BITRATE,
     "-maxrate",
-    VIDEO_BITRATE,
+    VIDEO_MAXRATE,
     "-bufsize",
-    VIDEO_BITRATE,
+    VIDEO_BUFSIZE,
     "-g",
-    "300",
-    "-bf",
-    "0",
-    "-x264-params",
-    "aq-mode=0:deblock=-6,-6",
-    "-pix_fmt",
-    "yuv420p",
-    "-af",
-    VIDEO_AUDIO_FILTER,
-    "-ar",
-    "8000",
-    "-ac",
-    "1",
+    VIDEO_GOP,
     "-c:a",
     "aac",
     "-b:a",
-    "8k",
+    VIDEO_AUDIO_BITRATE,
+    "-ar",
+    VIDEO_AUDIO_RATE,
+    "-ac",
+    "1",
     "-movflags",
     "+faststart",
     "-f",
-    "mp4",
+    "3gp",
     output,
   ];
 }
