@@ -42,6 +42,7 @@ import { addPersonalityCommand, switchPersonalityCommand } from "./personality.j
 import { rollCommand } from "./roll.js";
 import { calcCommand, chooseCommand, flipCommand } from "./quick-tools.js";
 import { base64Command, hashCommand, timeCommand, uuidCommand } from "./text-tools.js";
+import { investCommand, statusInvestCommand } from "./invest.js";
 
 // Every WhatsApp command, in menu order.
 // so the shared enable/disable state applies to both platforms.
@@ -101,6 +102,7 @@ const ALL: WaCommand[] = [
   statusCommand,
   tsTestCommand,
   purgeCommand,
+  investCommand,
 ];
 
 const byName = new Map<string, WaCommand>();
@@ -116,6 +118,8 @@ for (const command of ALL) {
 }
 registerKnownCommand("d");
 registerKnownCommand("ai");
+registerKnownCommand("status_invest");
+byName.set("status_invest", statusInvestCommand);
 
 export function findCommand(name: string): WaCommand | undefined {
   return byName.get(name.toLowerCase());

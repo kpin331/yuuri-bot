@@ -26,6 +26,7 @@ import { getWordleSession } from "../../lib/wordle-storage.js";
 import { findCommand } from "./commands/index.js";
 import { bratStore, maybeHandleBratReply } from "./commands/brat.js";
 import { maybeHandleDaftarReply } from "./commands/daftar.js";
+import { maybeHandleInvestReply } from "./commands/invest.js";
 import { menuCommand } from "./commands/menu.js";
 import { maybeHandlePlayReply, playStore } from "./commands/play.js";
 import { maybeHandleWordleReply } from "./commands/wordle.js";
@@ -253,6 +254,7 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
   const reply = replyTo(message);
 
   if (await maybeHandleDaftarReply(message)) return;
+  if (await maybeHandleInvestReply(message)) return;
 
   if (message.text.trim().toLowerCase() === "jarvis") {
     if (!isEveryoneAllowed() && baseRole === "member") {

@@ -54,7 +54,7 @@ describe("whatsapp menu", () => {
     const normal = buildMenu("teman", "member");
     const owner = buildMenu("teman", "owner", true);
 
-    assert.ok(normal.includes(".inv, alias .investasi — Investasi virtual (COMING SOON)"));
+    assert.ok(normal.includes(".inv, alias .investasi - Pilih broker lalu investasi saldo virtual"));
     assert.ok(normal.includes(".trading — Trading virtual (COMING SOON)"));
     assert.ok(normal.includes(".info — Info dan statistik bot"));
     assert.ok(normal.includes(".daftar — Daftar nama, umur, dan gender"));
@@ -70,9 +70,9 @@ describe("whatsapp menu", () => {
     assert.equal(normal.includes("- $nsfw on|off|true|false"), false);
     assert.ok(owner.includes("- $nsfw on|off|true|false - Atur mode NSFW global (pemilik)"));
 
-    assert.equal(findCommand("inv"), undefined);
-    assert.equal(findCommand("investasi"), undefined);
-    assert.equal(findCommand("trading"), undefined);
+    assert.ok(findCommand("inv"), "inv command should be registered");
+    assert.ok(findCommand("investasi"), "investasi alias should be registered");
+    assert.equal(findCommand("trading"), undefined, "trading should remain undefined (COMING SOON)");
     assert.ok(findCommand("daftar"));
     assert.ok(findCommand("info"));
     assert.ok(findCommand("gelbooru"));

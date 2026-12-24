@@ -126,7 +126,8 @@ Anggota dapat mendaftar dengan `.daftar`. Bot menanyakan gender (`1. Pria`, `2. 
 | `tf`, alias `transfer` | Mengirim saldo dompet ke pengguna lain. |
 | `pinjam` | Mengajukan pinjaman virtual atau membayar sebagian pinjaman. |
 | `lunas` | Melunasi seluruh pinjaman aktif. |
-| `inv`, alias `investasi` | Investasi virtual (COMING SOON). |
+| `inv`, alias `investasi` | Memilih broker lalu menginvestasikan saldo virtual sampai jatuh tempo. |
+| `status_invest` | Menampilkan status investasi aktif dan mengklaim investasi yang sudah jatuh tempo. |
 | `trading` | Trading virtual (COMING SOON). |
 
 Jawaban Wordle diambil dari `kata_wordle_indonesia.txt` di folder bot, satu kata lima huruf per baris. Daftar dibaca sekali saat ronde pertama dimulai lalu disimpan di memori; mulai ulang bot setelah mengubah file. Jika file tidak ada, bot memakai daftar bawaan.

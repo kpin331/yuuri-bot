@@ -115,7 +115,7 @@ function sections(): Section[] {
         { name: "tf", label: `${p}tf <target> <jumlah> - Transfer saldo wallet` },
         { name: "pinjam", label: `${p}pinjam <jumlah> - Pinjaman virtual, bunga 10%` },
         { name: "lunas", label: `${p}lunas - Lunasi semua pinjaman aktif` },
-        { name: "inv", label: `${p}inv, alias ${p}investasi — Investasi virtual (COMING SOON)` },
+        { name: "inv", label: `${p}inv, alias ${p}investasi - Pilih broker lalu investasi saldo virtual` },
         { name: "trading", label: `${p}trading — Trading virtual (COMING SOON)` },
       ],
     },

@@ -237,6 +237,15 @@ export function initDatabase(path: string = getDbPath()): void {
       PRIMARY KEY(platform, sticker_id),
       UNIQUE(platform, name)
     );
+    CREATE TABLE IF NOT EXISTS user_investments (
+      user_id      TEXT NOT NULL,
+      broker       TEXT NOT NULL,
+      amount       INTEGER NOT NULL CHECK(amount > 0),
+      percent      INTEGER NOT NULL CHECK(percent > 0),
+      started_at   INTEGER NOT NULL,
+      due_at       INTEGER NOT NULL,
+      PRIMARY KEY (user_id, started_at)
+    );
   `);
 
   const walletColumns = database.prepare("PRAGMA table_info(casino_wallets)").all() as Array<{ name: string }>;
