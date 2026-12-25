@@ -186,6 +186,8 @@ describe("whatsapp wordle command", () => {
     await wordleCommand.run({ message, args: "", role: "member" });
 
     assert.match(sent[0] ?? "", /Wordle dimulai\./);
+    assert.match(sent[0] ?? "", /Ketik \.nyerah untuk lihat jawaban\./);
+    assert.match(sent[0] ?? "", /Kirim satu kata sebagai pesan biasa\./);
     assert.doesNotMatch(sent[0] ?? "", /Alpha/);
     assert.notEqual(getWordleSession("whatsapp", message.chatId, message.userId), null);
   });

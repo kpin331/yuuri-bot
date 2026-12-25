@@ -7,6 +7,7 @@ import {
   getBackupRetentionDays,
   getCommandPrefix,
   getDefaultQuota,
+  getGreetingCardDesign,
   getImpersonateTarget,
   getMaxDurationMinutes,
   getMediaSendTimeoutMs,
@@ -36,6 +37,7 @@ const KEYS = [
   "RATE_LIMIT",
   "RATE_WINDOW_SECONDS",
   "MEDIA_SEND_TIMEOUT_SECONDS",
+  "GREETING_CARD_DESIGN",
   "TIMEZONE",
   "EVERYONE",
   "BOT_BACKUP_DIR",
@@ -111,6 +113,16 @@ describe("whatsapp config", () => {
     assert.equal(getMediaSendTimeoutMs(), 30_000);
     process.env.MEDIA_SEND_TIMEOUT_SECONDS = "abc";
     assert.equal(getMediaSendTimeoutMs(), 45_000);
+  });
+
+  it("defaults the greeting card design to Sorak Warna and reads overrides", () => {
+    assert.equal(getGreetingCardDesign(), 3);
+    process.env.GREETING_CARD_DESIGN = "1";
+    assert.equal(getGreetingCardDesign(), 1);
+    process.env.GREETING_CARD_DESIGN = "2";
+    assert.equal(getGreetingCardDesign(), 2);
+    process.env.GREETING_CARD_DESIGN = "9";
+    assert.equal(getGreetingCardDesign(), 3);
   });
 
   it("defaults the timezone and reads the EVERYONE switch", () => {

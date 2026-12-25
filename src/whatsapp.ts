@@ -3,11 +3,16 @@ import { getAllowedGroups } from "./lib/config.js";
 import { startLoanReminderScheduler } from "./lib/loans.js";
 import { registerPanelBridge } from "./lib/panel-bridge.js";
 import { connectWhatsApp, type WhatsAppConnection } from "./platform/whatsapp/connection.js";
+import { handleGroupParticipants } from "./platform/whatsapp/group-participants.js";
 import { handleIncoming } from "./platform/whatsapp/router.js";
 
 export function startWhatsApp(connect = connectWhatsApp): WhatsAppConnection {
   let socket: WASocket | undefined;
-  const connection = connect({ onIncoming: handleIncoming, onOpen: (opened) => { socket = opened; } });
+  const connection = connect({
+    onIncoming: handleIncoming,
+    onGroupParticipants: handleGroupParticipants,
+    onOpen: (opened) => { socket = opened; },
+  });
   const stopReminders = startLoanReminderScheduler({
     whatsapp: async (userId, text) => {
       if (!socket?.ws.isOpen) throw new Error("WhatsApp belum tersambung.");

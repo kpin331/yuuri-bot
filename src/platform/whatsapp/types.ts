@@ -1,4 +1,4 @@
-import type { WASocket, WAMessage } from "@whiskeysockets/baileys";
+import type { GroupParticipant, WASocket, WAMessage } from "@whiskeysockets/baileys";
 import type { Role } from "../../core/access.js";
 
 // A single inbound WhatsApp message, already normalized so the command layer
@@ -23,6 +23,14 @@ export interface IncomingMessage {
   message: WAMessage;
   /** The quoted message when this one is a reply to media/text. */
   quoted: WAMessage | null;
+}
+
+// A group join or leave event, normalized to the two actions the bot greets.
+export interface GroupParticipantsEvent {
+  sock: WASocket;
+  groupId: string;
+  action: "add" | "remove";
+  participants: GroupParticipant[];
 }
 
 // What a command handler receives once it has been matched and authorized.

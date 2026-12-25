@@ -13,11 +13,12 @@ import { lookupHost, runtimeOptions, trackRuntimeTelemetry, writeLog } from "../
 import { installSoundStickerDecoder } from "./sound-sticker.js";
 import { extractIncoming } from "./message.js";
 import { logger, installSessionLogRedaction } from "./logger.js";
-import type { IncomingMessage } from "./types.js";
+import type { IncomingMessage, GroupParticipantsEvent } from "./types.js";
 import { createMessageDeduper, shouldHandleUpsert } from "./upsert.js";
 
 export interface ConnectionOptions {
   onIncoming: (message: IncomingMessage) => Promise<void>;
+  onGroupParticipants?: (event: GroupParticipantsEvent) => Promise<void>;
   /** Called every time the socket reaches the "open" state (login complete). */
   onOpen?: (socket: WASocket) => void;
 }
@@ -120,6 +121,20 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
           }
         }
         if (incoming.length > 0) void handleMessages(incoming);
+      });
+
+      sock.ev.on("group-participants.update", (update) => {
+        if (socket !== sock) return;
+        if (update.action !== "add" && update.action !== "remove") return;
+        if (!update.id || update.participants.length === 0) return;
+        const handler = options.onGroupParticipants;
+        if (!handler) return;
+        void handler({
+          sock,
+          groupId: update.id,
+          action: update.action,
+          participants: update.participants,
+        }).catch((error) => logCommandError("whatsapp anggota grup", error));
       });
 
       sock.ev.on("connection.update", (update) => {

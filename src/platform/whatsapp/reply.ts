@@ -138,9 +138,15 @@ export function sendImage(
   image: Buffer,
   caption?: string,
   fileName = "image.jpg",
+  options: SendTextOptions = {},
 ): Promise<void> {
-  return archiveMediaBuffer(image, fileName).then(() =>
-    send(target, caption ? { image, caption } : { image }, { media: true }));
+  const mentions = options.mentions?.filter((jid) => jid.trim().length > 0);
+  const content: AnyMessageContent = {
+    image,
+    ...(caption ? { caption } : {}),
+    ...(mentions?.length ? { mentions } : {}),
+  };
+  return archiveMediaBuffer(image, fileName).then(() => send(target, content, { media: true }));
 }
 
 export async function sendImageAlbum(

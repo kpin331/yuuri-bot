@@ -47,7 +47,11 @@ export const wordleCommand: WaCommand = {
     }
 
     startWordleSession("whatsapp", chatId, userId, pickWordleWord());
-    await sendText(reply, `Wordle dimulai. Tebak kata lima huruf dalam ${WORDLE_MAX_GUESSES} kesempatan. Kirim satu kata sebagai pesan biasa.`);
+    await sendText(reply, [
+      `Wordle dimulai. Tebak kata lima huruf dalam ${WORDLE_MAX_GUESSES} kesempatan.`,
+      `Ketik ${getCommandPrefix()}nyerah untuk lihat jawaban.`,
+      "Kirim satu kata sebagai pesan biasa.",
+    ].join("\n"));
   },
 };
 

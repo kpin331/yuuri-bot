@@ -130,6 +130,16 @@ export function getTimezone(): string {
   return value && value.length > 0 ? value : "Asia/Jakarta";
 }
 
+// Visual style for the group welcome and goodbye card. "1" is Kartu Undangan,
+// "2" is Lampion Malam, "3" is Sorak Warna (the chosen default). Unknown values
+// fall back to 3.
+export function getGreetingCardDesign(): 1 | 2 | 3 {
+  const value = (process.env.GREETING_CARD_DESIGN ?? "").trim();
+  if (value === "1") return 1;
+  if (value === "2") return 2;
+  return 3;
+}
+
 // === Group access ===
 
 // When true, members may only use the bot inside groups listed in
