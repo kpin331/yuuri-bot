@@ -43,7 +43,7 @@ function makeMessage(sock: Record<string, unknown>): IncomingMessage {
 }
 
 describe("WhatsApp userinfo profile card", () => {
-  it("renders the report as a JPEG profile card using the fetched photo once", async () => {
+  it("renders the report as a JPEG profile card with a short name caption", async () => {
     const sent: Array<{ image?: Buffer; caption?: string; text?: string }> = [];
     let photoLookups = 0;
     let downloads = 0;
@@ -70,8 +70,8 @@ describe("WhatsApp userinfo profile card", () => {
     assert.equal(downloads, 1);
     assert.equal(sent.length, 1);
     await assertJpegCard(sent[0]?.image);
-    assert.ok(sent[0]?.caption?.includes("*Profil*"));
-    assert.ok(sent[0]?.caption?.includes("Nomor: +628222"));
+    assert.equal(sent[0]?.caption, "📃 Tester");
+    assert.equal(sent[0]?.caption?.includes("*Profil*"), false);
   });
 
   it("still sends a card with an initial avatar when the photo is unavailable", async () => {
@@ -88,7 +88,25 @@ describe("WhatsApp userinfo profile card", () => {
 
     assert.equal(sent.length, 1);
     await assertJpegCard(sent[0]?.image);
-    assert.ok(sent[0]?.caption?.includes("*Profil*"));
+    assert.equal(sent[0]?.caption, "📃 Tester");
+  });
+
+  it("uses a plain fallback caption when the user has no name", async () => {
+    const sent: Array<{ image?: Buffer; caption?: string; text?: string }> = [];
+    const sock = {
+      profilePictureUrl: async () => undefined,
+      sendMessage: async (_jid: string, content: { image?: Buffer; caption?: string; text?: string }) => {
+        sent.push(content);
+        return {};
+      },
+    };
+    const message = { ...makeMessage(sock), name: null };
+
+    await userinfoCommand.run({ message, args: "", role: "member" });
+
+    assert.equal(sent.length, 1);
+    await assertJpegCard(sent[0]?.image);
+    assert.equal(sent[0]?.caption, "📃 Tanpa nama");
   });
 
   it("falls back to plain text when the card upload fails", async () => {
@@ -107,5 +125,6 @@ describe("WhatsApp userinfo profile card", () => {
     assert.equal(sent.length, 1);
     assert.equal(sent[0]?.image, undefined);
     assert.ok(sent[0]?.text?.includes("*Profil*"));
+    assert.ok(sent[0]?.text?.includes("Nomor: +628222"));
   });
 });

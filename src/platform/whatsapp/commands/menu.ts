@@ -16,20 +16,24 @@ const TITLE = `${BOT_NAME} V${BOT_VERSION}✨`;
 const SUBTITLE = "Daftar perintah yang tersedia";
 
 interface Item {
-  name: string;
+  name: string | null;
   label: string;
 }
 
-interface Section {
+interface MenuSection {
+  slug: string;
+  icon: string;
   title: string;
   items: Item[];
+  ownerOnly?: boolean;
 }
 
-function sections(): Section[] {
-  const p = getCommandPrefix();
+function sections(p: string): MenuSection[] {
   return [
     {
-      title: "📋 Umum",
+      slug: "umum",
+      icon: "📋",
+      title: "Umum",
       items: [
         { name: "menu", label: `${p}menu — Tampilkan menu ini` },
         { name: "info", label: `${p}info — Info dan statistik bot` },
@@ -48,7 +52,9 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "🎮 Game",
+      slug: "game",
+      icon: "🎮",
+      title: "Game",
       items: [
         { name: "tebakkata", label: `${p}tebakkata (COMING SOON)` },
         { name: "rpg", label: `${p}rpg - Petualangan taktis (beta)` },
@@ -59,7 +65,9 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "🏷️ Stiker",
+      slug: "stiker",
+      icon: "🏷️",
+      title: "Stiker",
       items: [
         { name: "s", label: `${p}s — Balas gambar atau video untuk membuat stiker` },
         { name: "ss", label: `${p}ss — Buat stiker dengan suara asli video` },
@@ -69,14 +77,18 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "🤖 AI & Persona",
+      slug: "ai",
+      icon: "🤖",
+      title: "AI & Persona",
       items: [
         { name: "aiask", label: `${p}aiask <pertanyaan> - Tanya AI langsung` },
         { name: "ai", label: `!ai on|off - Aktifkan atau nonaktifkan balasan AI (admin)` },
       ],
     },
     {
-      title: "🎬 Multimedia",
+      slug: "multimedia",
+      icon: "🎬",
+      title: "Multimedia",
       items: [
         { name: "play", label: `${p}play — Cari di YouTube lalu kirim audio atau video` },
         { name: "brat", label: `${p}brat <teks> — Buat gambar atau animasi brat` },
@@ -86,7 +98,9 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "🛠️ Alat",
+      slug: "alat",
+      icon: "🛠️",
+      title: "Alat",
       items: [
         { name: "roll", label: `${p}roll [NdS] — Lempar dadu` },
         { name: "flip", label: `${p}flip — Lempar koin tanpa taruhan` },
@@ -99,7 +113,9 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "🎲 Kasino virtual",
+      slug: "kasino",
+      icon: "🎲",
+      title: "Kasino virtual",
       items: [
         { name: "slot", label: `${p}slot <taruhan> — Main slot virtual` },
         { name: "coin", label: `${p}coin <taruhan> cara|angka — Lempar koin` },
@@ -108,7 +124,9 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "💰 Keuangan virtual",
+      slug: "keuangan",
+      icon: "💰",
+      title: "Keuangan virtual",
       items: [
         { name: "tukar", label: `${p}tukar [jumlah Point 1-50] - Tukar Point menjadi saldo wallet` },
         { name: "bank", label: `${p}bank [deposit|tarik jumlah] - Kelola saldo bank virtual` },
@@ -120,7 +138,9 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "📥 Pengunduh",
+      slug: "pengunduh",
+      icon: "📥",
+      title: "Pengunduh",
       items: [
         { name: "dl", label: `${p}dl — Unduh media dari tautan yang didukung` },
         { name: "ig", label: `${p}ig — Unduh dari Instagram` },
@@ -130,7 +150,9 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "🖼️ Pencarian Gambar",
+      slug: "gambar",
+      icon: "🖼️",
+      title: "Pencarian Gambar",
       items: [
         { name: "pin", label: `${p}pin — Gambar Pinterest teratas (kata kunci atau tautan)` },
         { name: "gelbooru", label: `${p}gelbooru <tag,comma,separated> <aman|moderate|explicit>` },
@@ -139,12 +161,29 @@ function sections(): Section[] {
       ],
     },
     {
-      title: "🛡️ Moderasi",
+      slug: "moderasi",
+      icon: "🛡️",
+      title: "Moderasi",
       items: [
         { name: "ban", label: `${p}ban — Blokir pengguna (admin)` },
         { name: "bangroup", label: `${p}bangroup — Blokir dan hapus pesan di grup (admin)` },
         { name: "unban", label: `${p}unban — Buka blokir pengguna (admin)` },
       ],
+    },
+    {
+      slug: "sistem",
+      icon: "⚙️",
+      title: "Sistem",
+      items: [
+        { name: null, label: `${p}!<perintah> on|off — Aktifkan atau nonaktifkan perintah (admin)` },
+      ],
+    },
+    {
+      slug: "owner",
+      icon: "👑",
+      title: "Owner",
+      ownerOnly: true,
+      items: ownerItems(p),
     },
   ];
 }
@@ -172,7 +211,7 @@ function ownerItems(p: string): Item[] {
   ];
 }
 
-export function buildMenu(name = "teman", role: Role = "member", showOwner = false): string {
+function menuHeader(name: string): string[] {
   const lines = [`*${TITLE}*`];
   const donation = getDonationInfo();
   if (donation) lines.push(donation);
@@ -181,37 +220,35 @@ export function buildMenu(name = "teman", role: Role = "member", showOwner = fal
     `Selamat ${greetingForTime()}, ${name}!`,
     `_${SUBTITLE}_`,
   );
-  const p = getCommandPrefix();
+  return lines;
+}
 
-  // Khusus pemilik yang mengetik ".menu owner": tampilkan HANYA section Owner.
-  if (role === "owner" && showOwner) {
-    lines.push("", "================", "<👑 Owner>");
-    for (const item of ownerItems(p)) {
-      lines.push(`- ${isCommandEnabled(item.name) ? item.label : `${item.label} (NONAKTIF)`}`);
+export function buildMenu(name = "teman", role: Role = "member", category: string | null = null): string {
+  const p = getCommandPrefix();
+  const lines = menuHeader(name);
+  const available = sections(p).filter((section) => !section.ownerOnly || role === "owner");
+  const requested = category?.trim().toLowerCase() || "";
+  const selected = requested ? available.find((section) => section.slug === requested) : undefined;
+
+  if (!selected) {
+    lines.push("");
+    for (const section of available) {
+      lines.push(`(${section.icon}) ${p}menu ${section.slug}`);
     }
     return lines.join("\n");
   }
 
-  // Selain itu: tampilkan semua section normal, section Owner disembunyikan.
-  for (const [index, section] of sections().entries()) {
-    lines.push("", ...(index > 0 ? ["================"] : []), `<${section.title}>`);
-    for (const item of section.items) {
-      lines.push(`- ${isCommandEnabled(item.name) ? item.label : `${item.label} (NONAKTIF)`}`);
-    }
+  lines.push("", "================", `<${selected.icon} ${selected.title}>`);
+  for (const item of selected.items) {
+    const disabled = item.name !== null && !isCommandEnabled(item.name);
+    lines.push(`- ${disabled ? `${item.label} (NONAKTIF)` : item.label}`);
   }
-
-  lines.push(
-    "",
-    "================",
-    "<⚙️ Sistem>",
-    `- ${p}!<perintah> on|off — Aktifkan atau nonaktifkan perintah (admin)`,
-  );
   return lines.join("\n");
 }
 
 async function showMenu({ message, args, role }: CommandContext): Promise<void> {
   const reply = replyTo(message);
-  const caption = buildMenu(message.name || "teman", role, args.toLowerCase().includes("owner"));
+  const caption = buildMenu(message.name || "teman", role, args);
 
   if (role === "owner" && runtimeOptions().changelog) {
     try {

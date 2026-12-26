@@ -2,11 +2,26 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { createCipheriv, createHmac } from "node:crypto";
 import { getMediaKeys } from "@whiskeysockets/baileys";
-import { closeDatabase, initDatabase } from "../src/lib/db.js";
+import { closeDatabase, initDatabase, setCommandState } from "../src/lib/db.js";
 import { allCommands, findCommand } from "../src/platform/whatsapp/commands/index.js";
 import { configureRuntime, runtimeOptions } from "../src/lib/runtime.js";
 import { buildMenu, menuCommand } from "../src/platform/whatsapp/commands/menu.js";
 import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
+
+const CATEGORY_SLUGS = [
+  "umum",
+  "game",
+  "stiker",
+  "ai",
+  "multimedia",
+  "alat",
+  "kasino",
+  "keuangan",
+  "pengunduh",
+  "gambar",
+  "moderasi",
+  "sistem",
+] as const;
 
 interface Sent {
   jid: string;
@@ -51,23 +66,25 @@ afterEach(() => {
 
 describe("whatsapp menu", () => {
   it("shows coming-soon finance entries and the new daftar, booru, and nsfw entries", () => {
-    const normal = buildMenu("teman", "member");
-    const owner = buildMenu("teman", "owner", true);
+    const umum = buildMenu("teman", "member", "umum");
+    const keuangan = buildMenu("teman", "member", "keuangan");
+    const gambar = buildMenu("teman", "member", "gambar");
+    const owner = buildMenu("teman", "owner", "owner");
 
-    assert.ok(normal.includes(".inv, alias .investasi - Pilih broker lalu investasi saldo virtual"));
-    assert.ok(normal.includes(".trading — Trading virtual (COMING SOON)"));
-    assert.ok(normal.includes(".info — Info dan statistik bot"));
-    assert.ok(normal.includes(".daftar — Daftar nama, umur, dan gender"));
+    assert.ok(keuangan.includes(".inv, alias .investasi - Pilih broker lalu investasi saldo virtual"));
+    assert.ok(keuangan.includes(".trading — Trading virtual (COMING SOON)"));
+    assert.ok(umum.includes(".info — Info dan statistik bot"));
+    assert.ok(umum.includes(".daftar — Daftar nama, umur, dan gender"));
     assert.ok(
-      normal.includes(".gelbooru <tag,comma,separated> <aman|moderate|explicit>"),
+      gambar.includes(".gelbooru <tag,comma,separated> <aman|moderate|explicit>"),
     );
     assert.ok(
-      normal.includes(".danbooru <tag,comma,separated> <aman|moderate|explicit>"),
+      gambar.includes(".danbooru <tag,comma,separated> <aman|moderate|explicit>"),
     );
     assert.ok(
-      normal.includes(".pixiv — Ilustrasi Pixiv; NSFW mengikuti pengaturan global $nsfw"),
+      gambar.includes(".pixiv — Ilustrasi Pixiv; NSFW mengikuti pengaturan global $nsfw"),
     );
-    assert.equal(normal.includes("- $nsfw on|off|true|false"), false);
+    assert.equal(umum.includes("- $nsfw on|off|true|false"), false);
     assert.ok(owner.includes("- $nsfw on|off|true|false - Atur mode NSFW global (pemilik)"));
 
     assert.ok(findCommand("inv"), "inv command should be registered");
@@ -112,7 +129,7 @@ describe("whatsapp menu", () => {
       closeDatabase();
     }
   });
-  it("sends the bot's profile picture with the menu as its caption", async () => {
+  it("sends the bot's profile picture with the collapsed category index as its caption", async () => {
     delete process.env.OWNER_NUMBER;
     delete process.env.OWNER_NUMBERS;
     delete process.env.BOT_DONATION;
@@ -132,64 +149,95 @@ describe("whatsapp menu", () => {
 
     assert.equal(sent.length, 1);
     assert.ok(Buffer.isBuffer(sent[0]?.content.image), "expected an image message");
-    assert.ok(sent[0]?.content.caption?.includes("Yuuri Bot V1.2.0"));
     const menu = sent[0]?.content.caption ?? "";
     const menuLines = menu.split("\n");
     assert.equal(menuLines[0], "*Yuuri Bot V1.2.0✨*");
     assert.equal(menuLines[1], "YuuriBot adalah bot open-source. Bisa dikunjungi di https://github.com/kpin331/yuuri-bot");
     assert.match(menuLines[2] ?? "", /^Selamat (pagi|siang|sore|malam), Tester!$/);
     assert.equal(menuLines[3], "_Daftar perintah yang tersedia_");
-    assert.ok(menu.includes(".tukar [jumlah Point 1-50]"));
-    assert.ok(menu.includes(".bank [deposit|tarik jumlah]"));
-    assert.ok(menu.includes(".quota — Lihat kuota dan paket isi ulang minimum, basic, max"));
-    assert.ok(menu.includes(".wordle - Tebak kata 5 huruf"));
-    assert.doesNotMatch(menu, /\.wordle .*Alpha/i);
-    assert.doesNotMatch(menu, /\.wordle .*COMING SOON/i);
-    assert.ok(menu.includes(".ulartangga (Alpha) - Ular tangga lawan bot"));
-    assert.doesNotMatch(menu, /\.ulartangga .*COMING SOON/i);
-    assert.ok(menu.includes(".tt — Unduh dari TikTok"));
-    const financeStart = menu.indexOf("<💰 Keuangan virtual>");
-    const financeEnd = menu.indexOf("<📥 Pengunduh>", financeStart);
-    const financeMenu = menu.slice(financeStart, financeEnd);
-    assert.match(financeMenu, /\.tf <target> <jumlah> .*Transfer saldo wallet/);
-    assert.match(financeMenu, /\.pinjam <jumlah> .*Pinjaman virtual, bunga 10%/);
-    assert.ok(financeMenu.includes(".lunas - Lunasi semua pinjaman aktif"));
-    assert.doesNotMatch(menu.slice(0, financeStart), /\.tf |\.pinjam |\.lunas/);
-
-    const aiStart = menu.indexOf("<🤖 AI & Persona>");
-    const aiEnd = menu.indexOf("<🎬 Multimedia>", aiStart);
-    const aiMenu = menu.slice(aiStart, aiEnd);
-    assert.match(aiMenu, /!ai on\|off/);
-    // Owner-only commands must not appear for a regular member.
-    assert.doesNotMatch(aiMenu, /\$aireset/);
-    assert.doesNotMatch(aiMenu, /\$add-personality/);
-    assert.doesNotMatch(aiMenu, /\$switch-personality/);
-    assert.doesNotMatch(menu, /\$SHELL/);
-    assert.doesNotMatch(menu, /\$addmoney/);
-    assert.doesNotMatch(menu, /\$bc /);
-    assert.doesNotMatch(menu, /#git/);
-    assert.doesNotMatch(menu, /POWERSHELL:/);
-    assert.doesNotMatch(menu, /\$purge/);
-    assert.doesNotMatch(menu, /\$stickeradd/);
-    assert.doesNotMatch(menu, /\$stickerremove/);
-    assert.doesNotMatch(menu, /\$aireset/);
-    const systemStart = menu.indexOf("<⚙️ Sistem>");
-    assert.ok(systemStart >= 0);
-    assert.match(menu.slice(systemStart), /!<perintah> on\|off/);
-    assert.doesNotMatch(menu.slice(0, systemStart), /\.chance /);
-    for (const title of [
-      "📋 Umum", "🎮 Game", "🏷️ Stiker", "🤖 AI & Persona", "🛠️ Alat", "🎬 Multimedia",
-      "🎲 Kasino virtual", "💰 Keuangan virtual", "📥 Pengunduh", "🖼️ Pencarian Gambar", "🛡️ Moderasi", "⚙️ Sistem",
+    for (const [icon, slug] of [
+      ["📋", "umum"],
+      ["🎮", "game"],
+      ["🏷️", "stiker"],
+      ["🤖", "ai"],
+      ["🎬", "multimedia"],
+      ["🛠️", "alat"],
+      ["🎲", "kasino"],
+      ["💰", "keuangan"],
+      ["📥", "pengunduh"],
+      ["🖼️", "gambar"],
+      ["🛡️", "moderasi"],
+      ["⚙️", "sistem"],
     ]) {
-      assert.ok(menu.includes(`<${title}>`), title);
+      assert.ok(menuLines.includes(`(${icon}) .menu ${slug}`), `${slug} should be in the index`);
     }
-    assert.ok(menu.includes("================"));
-    assert.ok(menu.split("\n").some((line) => line.startsWith("- .menu")));
+    assert.doesNotMatch(menu, /\.menu owner/);
+    assert.doesNotMatch(menu, /<💰 Keuangan virtual>/);
+    assert.doesNotMatch(menu, /\.tukar |\.wordle |\.tt —/);
+    assert.doesNotMatch(menu, /\$nsfw|\$SHELL|\$addmoney|\$bc |#git|POWERSHELL:|\$purge|\$stickeradd|\$stickerremove|\$aireset/);
+  });
+
+  it("shows only the requested category and hides owner commands from members", () => {
+    const finance = buildMenu("teman", "member", "keuangan");
+    assert.ok(finance.includes("<💰 Keuangan virtual>"));
+    assert.match(finance, /\.tf <target> <jumlah> .*Transfer saldo wallet/);
+    assert.match(finance, /\.pinjam <jumlah> .*Pinjaman virtual, bunga 10%/);
+    assert.ok(finance.includes(".lunas - Lunasi semua pinjaman aktif"));
+    assert.doesNotMatch(finance, /\.wordle |\.slot /);
+    assert.doesNotMatch(finance, /\(📋\) \.menu umum/);
+
+    const game = buildMenu("teman", "member", "game");
+    assert.ok(game.includes(".wordle - Tebak kata 5 huruf"));
+    assert.doesNotMatch(game, /\.wordle .*Alpha/i);
+    assert.doesNotMatch(game, /\.wordle .*COMING SOON/i);
+    assert.ok(game.includes(".ulartangga (Alpha) - Ular tangga lawan bot"));
+    assert.doesNotMatch(game, /\.ulartangga .*COMING SOON/i);
+
+    const ai = buildMenu("teman", "member", "ai");
+    assert.ok(ai.includes("<🤖 AI & Persona>"));
+    assert.match(ai, /!ai on\|off/);
+    assert.doesNotMatch(ai, /\$aireset/);
+    assert.doesNotMatch(ai, /\$add-personality/);
+    assert.doesNotMatch(ai, /\$switch-personality/);
+
+    const downloads = buildMenu("teman", "member", "pengunduh");
+    assert.ok(downloads.includes(".tt — Unduh dari TikTok"));
+
+    const system = buildMenu("teman", "member", "sistem");
+    assert.ok(system.includes("<⚙️ Sistem>"));
+    assert.match(system, /!<perintah> on\|off/);
+    assert.doesNotMatch(system, /\.chance /);
+
+    const umum = buildMenu("teman", "member", "umum");
+    assert.ok(umum.includes(".quota — Lihat kuota dan paket isi ulang minimum, basic, max"));
+
+    const memberOwner = buildMenu("teman", "member", "owner");
+    assert.equal(memberOwner, buildMenu("teman", "member"));
+    assert.doesNotMatch(memberOwner, /\$nsfw|\$SHELL|\$addmoney|\$bc |#git|POWERSHELL:|\$purge|\$stickeradd|\$stickerremove|\$aireset/);
+
+    const unknown = buildMenu("teman", "member", "tidakada");
+    assert.equal(unknown, buildMenu("teman", "member"));
+  });
+
+  it("keeps disabled command markers in category menus", () => {
+    initDatabase(":memory:");
+    try {
+      setCommandState("pinjam", false, null);
+      const finance = buildMenu("teman", "member", "keuangan");
+      assert.ok(finance.includes(".pinjam <jumlah> - Pinjaman virtual, bunga 10% (NONAKTIF)"));
+      assert.doesNotMatch(finance, /\.lunas .*\(NONAKTIF\)/);
+    } finally {
+      closeDatabase();
+    }
   });
 
   it("lists every registered command somewhere in the menu", () => {
-    const normalMenu = buildMenu("teman", "member");
-    const ownerMenu = buildMenu("teman", "owner", true);
+    const normalMenu = [
+      buildMenu("teman", "member"),
+      ...CATEGORY_SLUGS.map((slug) => buildMenu("teman", "member", slug)),
+    ].join("\n");
+    const ownerMenu = buildMenu("teman", "owner", "owner");
+    const ownerIndex = buildMenu("teman", "owner");
 
     const tokensFrom = (menu: string): Set<string> =>
       new Set(
@@ -225,6 +273,8 @@ describe("whatsapp menu", () => {
       ownerMenu.split("\n").some((line) => line.startsWith("- $stickeradd")),
       "owner menu commands must start with '- '",
     );
+    assert.ok(ownerIndex.includes("(👑) .menu owner"));
+    assert.equal(buildMenu("teman", "member").includes("(👑) .menu owner"), false);
   });
 
   it("falls back to a text menu when no profile picture is available", async () => {
@@ -243,6 +293,27 @@ describe("whatsapp menu", () => {
     assert.equal(sent.length, 1);
     assert.ok(sent[0]?.content.text?.includes("Yuuri Bot V1.2.0"));
     assert.equal(sent[0]?.content.image, undefined);
+  });
+
+  it("sends the requested category and returns the index for unavailable categories", async () => {
+    const sent: Sent[] = [];
+    const sock = {
+      user: { id: "6285297384286:15@s.whatsapp.net" },
+      profilePictureUrl: async () => undefined,
+      sendMessage: async (jid: string, content: Sent["content"]) => {
+        sent.push({ jid, content });
+        return {};
+      },
+    };
+
+    await menuCommand.run({ message: makeMessage(sock), args: "umum", role: "member" });
+    assert.ok(sent[0]?.content.text?.includes("<📋 Umum>"));
+    assert.ok(sent[0]?.content.text?.includes(".info — Info dan statistik bot"));
+    assert.doesNotMatch(sent[0]?.content.text ?? "", /\.wordle /);
+
+    await menuCommand.run({ message: makeMessage(sock), args: "owner", role: "member" });
+    assert.ok(sent[1]?.content.text?.includes("(📋) .menu umum"));
+    assert.doesNotMatch(sent[1]?.content.text ?? "", /\$nsfw/);
   });
 
   it("sends CHANGELOG.txt to allowlisted WhatsApp groups when the owner opens the menu with the flag", async () => {

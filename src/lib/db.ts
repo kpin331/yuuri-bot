@@ -81,6 +81,13 @@ export function initDatabase(path: string = getDbPath()): void {
       last_seen    INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS wa_contact_names (
+      identity     TEXT PRIMARY KEY,
+      display_name TEXT NOT NULL,
+      priority     INTEGER NOT NULL DEFAULT 0,
+      updated_at   INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS wa_user_aliases (
       alias_id   TEXT PRIMARY KEY,
       user_id    TEXT NOT NULL,
@@ -521,6 +528,56 @@ export function getWaDisplayName(userId: string): string | null {
     return registration.display_name.trim();
   }
   return null;
+}
+
+export function recordWaContactName(
+  identities: string[],
+  displayName: string | null | undefined,
+  priority = 0,
+  at: number = Date.now(),
+): void {
+  if (!db) return;
+  const name = displayName?.trim();
+  if (!name) return;
+  const unique = new Set(identities.map((identity) => identity.trim()).filter(Boolean));
+  const statement = db.prepare(
+    `INSERT INTO wa_contact_names (identity, display_name, priority, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(identity) DO UPDATE SET
+       display_name = CASE WHEN excluded.priority >= wa_contact_names.priority THEN excluded.display_name ELSE wa_contact_names.display_name END,
+       priority = MAX(wa_contact_names.priority, excluded.priority),
+       updated_at = CASE WHEN excluded.priority >= wa_contact_names.priority THEN excluded.updated_at ELSE wa_contact_names.updated_at END`,
+  );
+  for (const identity of unique) {
+    statement.run(identity, name, priority, at);
+  }
+}
+
+export function getWaContactName(identities: string[]): string | null {
+  if (!db) return null;
+  const statement = db.prepare(
+    "SELECT display_name, priority, updated_at FROM wa_contact_names WHERE identity = ?",
+  );
+  let best: { name: string; priority: number; updatedAt: number } | null = null;
+  for (const raw of identities) {
+    const identity = raw.trim();
+    if (!identity) continue;
+    const row = statement.get(identity);
+    if (typeof row?.display_name !== "string" || !row.display_name.trim()) continue;
+    const candidate = {
+      name: row.display_name.trim(),
+      priority: Number(row.priority ?? 0),
+      updatedAt: Number(row.updated_at ?? 0),
+    };
+    if (
+      !best ||
+      candidate.priority > best.priority ||
+      (candidate.priority === best.priority && candidate.updatedAt > best.updatedAt)
+    ) {
+      best = candidate;
+    }
+  }
+  return best?.name ?? null;
 }
 
 export function recordWaAlias(aliasId: string, userId: string, at: number = Date.now()): void {

@@ -75,7 +75,8 @@ export const userinfoCommand: WaCommand = {
       lines.push(`Terakhir terlihat: ${stats.lastSeen}`);
     }
 
-    const caption = lines.join("\n");
+    const detail = lines.join("\n");
+    const displayName = message.name?.trim() || "Tanpa nama";
     const target = replyTo(message);
     const photo = await fetchProfilePhoto(message);
     try {
@@ -89,12 +90,12 @@ export const userinfoCommand: WaCommand = {
         stats,
         photo,
       });
-      await sendImage(target, card, caption, "profil.jpg");
+      await sendImage(target, card, `📃 ${displayName}`, "profil.jpg");
       return;
     } catch (error) {
       logCommandError("whatsapp kartu profil userinfo", error);
     }
 
-    await sendText(target, caption);
+    await sendText(target, detail);
   },
 };

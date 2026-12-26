@@ -11,6 +11,7 @@ import { getPairingNumber, getWaAuthDir } from "../../lib/config.js";
 import { logCommandError } from "../../lib/command-error.js";
 import { lookupHost, runtimeOptions, trackRuntimeTelemetry, writeLog } from "../../lib/runtime.js";
 import { installSoundStickerDecoder } from "./sound-sticker.js";
+import { rememberContactNames } from "./contact-names.js";
 import { extractIncoming } from "./message.js";
 import { logger, installSessionLogRedaction } from "./logger.js";
 import type { IncomingMessage, GroupParticipantsEvent } from "./types.js";
@@ -106,6 +107,17 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
       socket = sock;
 
       sock.ev.on("creds.update", saveCreds);
+
+      const handleContacts = (contacts: Parameters<typeof rememberContactNames>[0]): void => {
+        if (socket !== sock) return;
+        try {
+          rememberContactNames(contacts);
+        } catch (error) {
+          logCommandError("whatsapp simpan nama kontak", error);
+        }
+      };
+      sock.ev.on("contacts.upsert", handleContacts);
+      sock.ev.on("contacts.update", handleContacts);
 
       sock.ev.on("messages.upsert", ({ messages, type }) => {
         if (socket !== sock) return;

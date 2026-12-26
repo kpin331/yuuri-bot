@@ -1,11 +1,20 @@
 import type { Role } from "../../../core/access.js";
+import { isKnownCommand } from "../../../lib/command.js";
 import { applyCommandToggle, parseToggleInput } from "../../../lib/commandcontrol.js";
 import { replyTo, sendText } from "../reply.js";
 import type { IncomingMessage } from "../types.js";
 
+function toggleTarget(raw: string): string {
+  const token = raw.trim().split(/\s+/)[0] ?? "";
+  return token.replace(/^[/$!]/, "").toLowerCase();
+}
+
 // Handles the administrative "!<command> on|off" syntax. This deliberately runs
 // outside the quota and disabled-state checks so it can turn commands back on.
 export async function runToggle(message: IncomingMessage, raw: string, role: Role): Promise<void> {
+  if (!isKnownCommand(toggleTarget(raw))) {
+    return;
+  }
   const reply = replyTo(message);
   const parsed = parseToggleInput(raw);
 

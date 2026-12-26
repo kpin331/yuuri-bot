@@ -77,7 +77,7 @@ describe("WhatsApp .status command", () => {
 
     const prefix = getCommandPrefix();
     const normalMenu = buildMenu("teman", "member");
-    const ownerMenu = buildMenu("teman", "owner", true);
+    const ownerMenu = buildMenu("teman", "owner", "owner");
     assert.equal(normalMenu.includes(`${prefix}status`), false);
     assert.ok(ownerMenu.includes(`${prefix}status`));
   });

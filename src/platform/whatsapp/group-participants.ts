@@ -2,7 +2,7 @@ import type { GroupParticipant, WASocket } from "@whiskeysockets/baileys";
 import { isGroupAllowed } from "../../lib/config.js";
 import { logCommandError } from "../../lib/command-error.js";
 import { renderGroupCard, type GroupCardKind } from "./group-card.js";
-import { jidDigits } from "./identity.js";
+import { rememberContactNames, resolveParticipantName } from "./contact-names.js";
 import { sendImage, sendText, type ReplyTarget } from "./reply.js";
 import type { GroupParticipantsEvent } from "./types.js";
 
@@ -47,12 +47,6 @@ function mentionTarget(participant: GroupParticipant): { jid: string; token: str
   if (!jid) return null;
   const token = jid.slice(0, jid.indexOf("@"));
   return token ? { jid, token } : null;
-}
-
-function displayName(participant: GroupParticipant): string {
-  const name = participant.notify?.trim() || participant.name?.trim() || participant.username?.trim();
-  if (name) return name;
-  return jidDigits(participant.phoneNumber) ?? jidDigits(participant.id) ?? "Anggota";
 }
 
 async function fetchProfilePhoto(
@@ -124,15 +118,17 @@ export async function handleGroupParticipants(event: GroupParticipantsEvent): Pr
     if (ids.some((id) => selfIds.has(id))) continue;
     if (isDuplicateGreeting(greetingKey(groupId, kind, ids), Date.now())) continue;
 
+    rememberContactNames([participant]);
+    const name = resolveParticipantName(participant);
     const mention = mentionTarget(participant);
-    const mentionToken = mention?.token ?? displayName(participant);
+    const mentionToken = mention?.token ?? name;
     const caption = kind === "welcome" ? welcomeCaption(mentionToken) : goodbyeCaption(mentionToken);
     const mentions = mention ? [mention.jid] : [];
 
     let card: Buffer | null = null;
     try {
       const photo = await fetchProfilePhoto(sock, participant, ids);
-      card = await renderGroupCard({ kind, name: displayName(participant), photo });
+      card = await renderGroupCard({ kind, name, photo });
     } catch (error) {
       logCommandError("whatsapp kartu anggota grup", error);
     }

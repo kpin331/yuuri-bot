@@ -2,8 +2,14 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import type { WASocket } from "@whiskeysockets/baileys";
 import sharp from "sharp";
+import { closeDatabase, initDatabase } from "../src/lib/db.js";
+import {
+  rememberContactNames,
+  resolveParticipantName,
+} from "../src/platform/whatsapp/contact-names.js";
 import { handleGroupParticipants } from "../src/platform/whatsapp/group-participants.js";
-import type { GroupParticipantsEvent } from "../src/platform/whatsapp/types.js";
+import { handleIncoming } from "../src/platform/whatsapp/router.js";
+import type { GroupParticipantsEvent, IncomingMessage } from "../src/platform/whatsapp/types.js";
 
 interface SentMessage {
   jid: string;
@@ -40,6 +46,7 @@ const originalFetch = globalThis.fetch;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  closeDatabase();
   delete process.env.GROUP_ONLY;
   delete process.env.ALLOWED_GROUPS;
 });
@@ -122,5 +129,51 @@ describe("whatsapp group participants handler", () => {
       { id: "628555@s.whatsapp.net", notify: "Eka" },
     ]));
     assert.equal(sent.length, 0);
+  });
+
+  it("resolves names stored from contact events for participants without a push name", () => {
+    initDatabase(":memory:");
+    rememberContactNames([
+      { id: "999@lid", phoneNumber: "628111@s.whatsapp.net", notify: "Raka" },
+    ]);
+
+    assert.equal(resolveParticipantName({ id: "999@lid", phoneNumber: "628111@s.whatsapp.net" }), "Raka");
+    assert.equal(resolveParticipantName({ id: "999@lid" }), "Raka");
+    assert.equal(resolveParticipantName({ id: "628111@s.whatsapp.net" }), "Raka");
+  });
+
+  it("prefers the event name, then stored name, username, and the Member fallback", () => {
+    initDatabase(":memory:");
+    rememberContactNames([
+      { id: "999@lid", phoneNumber: "628111@s.whatsapp.net", notify: "Raka" },
+    ]);
+    rememberContactNames([{ id: "999@lid", phoneNumber: "628111@s.whatsapp.net", username: "raka_user" }]);
+
+    assert.equal(resolveParticipantName({ id: "999@lid", notify: "Raka Baru" }), "Raka Baru");
+    assert.equal(resolveParticipantName({ id: "999@lid" }), "Raka");
+    assert.equal(resolveParticipantName({ id: "777@lid", username: "sari" }), "sari");
+    assert.equal(resolveParticipantName({ id: "888@lid" }), "Member");
+  });
+
+  it("stores push names from incoming messages for later participant events", async () => {
+    initDatabase(":memory:");
+    const message = {
+      sock: { sendMessage: async () => ({}) },
+      chatId: "628555@s.whatsapp.net",
+      isGroup: false,
+      senderJid: "555@lid",
+      senderAlt: "628555@s.whatsapp.net",
+      userId: "628555",
+      phone: "628555",
+      name: "Dewi",
+      text: ".tidakada",
+      message: {},
+      quoted: null,
+    } as unknown as IncomingMessage;
+
+    await handleIncoming(message);
+
+    assert.equal(resolveParticipantName({ id: "555@lid" }), "Dewi");
+    assert.equal(resolveParticipantName({ id: "628555@s.whatsapp.net" }), "Dewi");
   });
 });

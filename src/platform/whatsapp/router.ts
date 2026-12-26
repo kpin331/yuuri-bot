@@ -41,7 +41,7 @@ import type { IncomingMessage } from "./types.js";
 import { readFile } from "node:fs/promises";
 import { handleShellMessage, isBotPaused, isShellResumeCommand } from "../shell.js";
 import { downloadMedia, extractMentionedJids } from "./message.js";
-import { isLidJid, jidDigits } from "./identity.js";
+import { identityKeys, rememberIncomingName } from "./contact-names.js";
 
 const MAX_AI_IMAGE_BYTES = 8 * 1024 * 1024;
 const REGISTER_REQUIRED_MESSAGE = "🚫kamu belum daftar. silahkan pakai .daftar untuk melanjutkan";
@@ -162,14 +162,9 @@ async function isGroupAdmin(message: IncomingMessage): Promise<boolean> {
 }
 
 function recordIdentity(message: IncomingMessage): void {
-  const aliases: Array<string | null> = [message.userId, message.phone];
-  for (const jid of [message.senderJid, message.senderAlt]) {
-    if (!jid) continue;
-    const digits = jidDigits(jid);
-    if (!digits) continue;
-    aliases.push(isLidJid(jid) || jid.toLowerCase().includes("@lid") ? `lid:${digits}` : digits);
-  }
+  const aliases = identityKeys(message.userId, message.phone, message.senderJid, message.senderAlt);
   recordWaAliases(message.userId, aliases);
+  rememberIncomingName(aliases, message.name);
 }
 
 function isRegisteredIdentity(userId: string): boolean {
@@ -348,8 +343,6 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
     }
   }
 
-  const commandPrefix = getCommandPrefix();
-
   let command = findCommand(parsed.name);
   let adminPrefixCommand = false;
 
@@ -375,7 +368,6 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
   // "$command" - explicit owner-only invocation.
   if (parsed.prefix === getOwnerPrefix()) {
     if (!command || (!command.ownerOnly && !command.groupOnly)) {
-      await sendText(reply, "Perintah tidak dikenal.");
       return;
     }
     if (role !== "owner") {
@@ -383,7 +375,6 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
       return;
     }
   } else if (!command) {
-    await sendText(reply, `Perintah tidak dikenal. Kirim ${commandPrefix}menu untuk melihat daftar perintah.`);
     return;
   }
 
