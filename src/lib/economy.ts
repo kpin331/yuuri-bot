@@ -6,11 +6,51 @@ const transactionRange = (max = MAX_TRANSACTION) => `Jumlah transaksi harus beru
 const bankTransactionRange = `Jumlah transaksi minimal ${money(MIN_TRANSACTION)}, tanpa batas maksimum.`;
 const packages = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
 
+const MONEY_SUFFIXES: Record<string, number> = {
+  k: 1_000,
+  rb: 1_000,
+  ribu: 1_000,
+  jt: 1_000_000,
+  juta: 1_000_000,
+  m: 1_000_000_000,
+  miliar: 1_000_000_000,
+  milyar: 1_000_000_000,
+  t: 1_000_000_000_000,
+  triliun: 1_000_000_000_000,
+  trilyun: 1_000_000_000_000,
+};
+
+// Scales "1,5jt" without float drift: comma is the decimal separator and dots
+// already stripped from the integer part.
+function scaleAmount(numberText: string, multiplier: number): number | null {
+  const [intPart = "0", fracPart = ""] = numberText.split(",");
+  if (!/^\d+$/.test(intPart) || (fracPart !== "" && !/^\d+$/.test(fracPart))) return null;
+  const numerator = BigInt(`${intPart}${fracPart}`) * BigInt(multiplier);
+  const denominator = 10n ** BigInt(fracPart.length);
+  if (numerator % denominator !== 0n) return null;
+  const amount = numerator / denominator;
+  return amount <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(amount) : null;
+}
+
+// Accepts plain Rupiah ("100000", "100.000") and short forms ("100K", "100rb",
+// "1,5jt", "2 miliar"). Comma is only a decimal separator when a suffix is
+// present.
 export function parseMoneyAmount(raw: string): number | null {
   const value = raw.trim();
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(value)) return null;
-  const amount = Number(value.replaceAll(".", ""));
-  return Number.isSafeInteger(amount) ? amount : null;
+  if (/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(value)) {
+    const amount = Number(value.replaceAll(".", ""));
+    return Number.isSafeInteger(amount) ? amount : null;
+  }
+  const match = /^([\d.,]+)\s*([a-zA-Z]+)$/.exec(value);
+  if (!match) return null;
+  const multiplier = MONEY_SUFFIXES[match[2]!.toLowerCase()];
+  if (!multiplier) return null;
+  let numberText = match[1]!;
+  if (numberText.includes(".")) {
+    if (!/^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(numberText)) return null;
+    numberText = numberText.replaceAll(".", "");
+  }
+  return scaleAmount(numberText, multiplier);
 }
 
 export function exchangePointsMessage(userId: string, args: string, prefix: string, onSuccess?: (amount: number) => void): string {
@@ -54,6 +94,7 @@ export function bankMessage(userId: string, args: string, prefix: string, onSucc
       `Saldo bank: ${money(wallet.bankBalance)}`,
       `Setor: ${prefix}bank deposit <jumlah>`,
       `Tarik: ${prefix}bank tarik <jumlah>`,
+      `Ganti <jumlah> dengan semua untuk seluruh saldo.`,
       bankTransactionRange,
     ].join("\n");
   }
@@ -62,7 +103,22 @@ export function bankMessage(userId: string, args: string, prefix: string, onSucc
   }
 
   const action = parts[0]!.toLowerCase() === "deposit" ? "deposit" : "withdraw";
-  const amount = parseMoneyAmount(parts[1] ?? "");
+  const amountText = parts.slice(1).join(" ");
+  let amount: number | null;
+  if (/^semua$/i.test(amountText)) {
+    amount = action === "deposit" ? wallet.balance : wallet.bankBalance;
+    if (amount <= 0) {
+      return action === "deposit"
+        ? "Saldo wallet kosong, tidak ada yang bisa disetor."
+        : "Saldo bank kosong, tidak ada yang bisa ditarik.";
+    }
+    if (amount < MIN_TRANSACTION) {
+      const source = action === "deposit" ? "wallet" : "bank";
+      return `Saldo ${source} ${money(amount)} di bawah minimal transaksi ${money(MIN_TRANSACTION)}.`;
+    }
+  } else {
+    amount = parseMoneyAmount(amountText);
+  }
   if (amount === null || amount < 1) return "Jumlah harus berupa Rupiah bulat yang lebih dari nol.";
   const result = transferBank(userId, action, amount);
   if (!result.ok) {

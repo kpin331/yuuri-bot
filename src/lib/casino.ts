@@ -1,11 +1,18 @@
 import { changeBalance, clearBlackjack, getBlackjack, getWallet, saveBlackjack, type BlackjackState } from "./casino-storage.js";
 import { getCasinoWinChance } from "./casino-settings.js";
+import { parseMoneyAmount } from "./economy.js";
 
 export type CasinoGame = "slot" | "coin" | "roulette" | "blackjack";
 export const MIN_CASINO_BET = 100;
 export function rollCasinoWin(): boolean { return Math.random() * 100 < getCasinoWinChance(); }
-const BET = /^[1-9]\d*$/;
 const FACE = (n: number): number => n === 1 ? 11 : n > 10 ? 10 : n;
+const SPACED_UNIT = /^(\d[\d.,]*)\s+(k|rb|ribu|jt|juta|m|miliar|milyar|t|triliun|trilyun)(?=\s|$)/i;
+
+// Joins "100 ribu" into "100ribu" so the stake stays one token while the
+// choice (cara, merah, ...) remains separate.
+function normalizeAmountArgs(args: string): string {
+  return args.trim().replace(SPACED_UNIT, "$1$2");
+}
 function total(hand: number[]): number {
   let sum = hand.reduce((n, card) => n + FACE(card), 0);
   let aces = hand.filter((n) => n === 1).length;
@@ -23,9 +30,10 @@ export function validateCasino(game: CasinoGame, args: string, userId: string): 
     return getBlackjack(userId) ? null : "Tidak ada permainan blackjack aktif. Mulai dengan .blackjack <taruhan>.";
   }
   if (game === "blackjack" && getBlackjack(userId)) return "Selesaikan permainan blackjack yang sedang berjalan terlebih dahulu.";
-  const parts = args.trim().split(/\s+/);
-  if (!BET.test(parts[0] ?? "")) return `Format: .${game} <taruhan>${game === "coin" ? " cara|angka" : game === "roulette" ? " merah|hitam|0-36" : ""}`;
-  const bet = Number(parts[0]);
+  const parts = normalizeAmountArgs(args).split(/\s+/);
+  const parsedBet = parseMoneyAmount(parts[0] ?? "");
+  if (parsedBet === null) return `Format: .${game} <taruhan>${game === "coin" ? " cara|angka" : game === "roulette" ? " merah|hitam|0-36" : ""}`;
+  const bet = parsedBet;
   if (!Number.isSafeInteger(bet)) return "Taruhan harus berupa angka yang masih aman untuk dihitung.";
   if (bet < MIN_CASINO_BET) return `Taruhan minimal ${money(MIN_CASINO_BET)}.`;
   if (bet > wallet.balance) return `⚠️ Saldo tidak cukup. Saldo saat ini ${money(wallet.balance)}.`;
@@ -55,8 +63,9 @@ export function playCasinoResult(game: CasinoGame, args: string, userId: string)
   if (game === "blackjack" && /^(hit|stand)$/i.test(args.trim())) {
     return { message: continueBlackjack(args.trim().toLowerCase(), userId) };
   }
-  const [betText, choice = ""] = args.trim().split(/\s+/);
-  const bet = Number(betText);
+  const [betText, choice = ""] = normalizeAmountArgs(args).split(/\s+/);
+  const bet = parseMoneyAmount(betText ?? "");
+  if (bet === null) return { message: "Taruhan tidak valid." };
   if (!changeBalance(userId, -bet)) return { message: "Taruhan tidak dapat diproses. Periksa saldo wallet." };
   if (game === "slot") {
     const wins = rollCasinoWin();

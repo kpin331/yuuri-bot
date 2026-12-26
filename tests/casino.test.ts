@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { closeDatabase, initDatabase } from "../src/lib/db.js";
 import { addXp } from "../src/lib/xp-storage.js";
 import { awardLevels, changeBalance, clearBlackjack, getBlackjack, getWallet, saveBlackjack } from "../src/lib/casino-storage.js";
-import { playCasino, validateCasino, rollCasinoWin, type CasinoGame } from "../src/lib/casino.js";
+import { playCasino, playCasinoResult, validateCasino, rollCasinoWin, type CasinoGame } from "../src/lib/casino.js";
 import { getCasinoWinChance, setCasinoWinChance } from "../src/lib/casino-settings.js";
 import { checkRateLimit, resetRateLimits } from "../src/core/access.js";
 import { formatCommandHelp } from "../src/lib/command-help.js";
@@ -81,6 +81,32 @@ describe("virtual casino and points", () => {
       assert.equal(validateCasino(game, args, "u"), null);
       playCasino(game, args, "u");
       assert.ok((getWallet("u")?.balance ?? 0) >= 99_000);
+    }
+  });
+
+  it("accepts shorthand stakes and charges the expanded Rupiah amount", () => {
+    const original = Math.random;
+    try {
+      changeBalance("shorthand", 2_000_000_000);
+      assert.equal(validateCasino("slot", "100K", "shorthand"), null);
+      assert.equal(validateCasino("coin", "100rb cara", "shorthand"), null);
+      assert.equal(validateCasino("roulette", "1,5jt merah", "shorthand"), null);
+      assert.equal(validateCasino("roulette", "1,5 juta merah", "shorthand"), null);
+      assert.equal(validateCasino("slot", "100 ribu", "shorthand"), null);
+      assert.equal(validateCasino("blackjack", "2M", "shorthand"), null);
+      assert.match(validateCasino("slot", "100x", "shorthand") ?? "", /Format/);
+
+      Math.random = () => 0.99;
+      const before = getWallet("shorthand")!.balance;
+      const slot = playCasinoResult("slot", "100K", "shorthand");
+      assert.equal(slot.bet, 100_000);
+      assert.equal(getWallet("shorthand")!.balance, before - 100_000);
+
+      const coin = playCasinoResult("coin", "1jt cara", "shorthand");
+      assert.equal(coin.bet, 1_000_000);
+      assert.equal(getWallet("shorthand")!.balance, before - 1_100_000);
+    } finally {
+      Math.random = original;
     }
   });
 
