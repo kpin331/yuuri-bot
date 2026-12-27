@@ -94,7 +94,7 @@ export function bankMessage(userId: string, args: string, prefix: string, onSucc
       `Saldo bank: ${money(wallet.bankBalance)}`,
       `Setor: ${prefix}bank deposit <jumlah>`,
       `Tarik: ${prefix}bank tarik <jumlah>`,
-      `Ganti <jumlah> dengan semua untuk seluruh saldo.`,
+      `Ganti <jumlah> dengan semua atau all untuk seluruh saldo.`,
       bankTransactionRange,
     ].join("\n");
   }
@@ -105,7 +105,7 @@ export function bankMessage(userId: string, args: string, prefix: string, onSucc
   const action = parts[0]!.toLowerCase() === "deposit" ? "deposit" : "withdraw";
   const amountText = parts.slice(1).join(" ");
   let amount: number | null;
-  if (/^semua$/i.test(amountText)) {
+  if (/^(semua|all)$/i.test(amountText)) {
     amount = action === "deposit" ? wallet.balance : wallet.bankBalance;
     if (amount <= 0) {
       return action === "deposit"

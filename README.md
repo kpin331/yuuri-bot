@@ -122,7 +122,7 @@ Anggota dapat mendaftar dengan `.daftar`. Bot menanyakan gender (`1. Pria`, `2. 
 | `coinflip`, alias `coin` | Menjalankan permainan tebak sisi koin dengan saldo virtual. Taruhan juga bisa diisi `all`. |
 | `wallet` | Menampilkan saldo dompet dan Point. |
 | `tukar` | Menukar Point menjadi saldo dompet. |
-| `bank` | Memeriksa saldo bank, menyetor, atau menarik saldo virtual. |
+| `bank` | Memeriksa saldo bank, menyetor, atau menarik saldo virtual. Jumlah bisa diisi `semua` atau `all` untuk seluruh saldo. |
 | `tf`, alias `transfer` | Mengirim saldo dompet ke pengguna lain. |
 | `pinjam` | Mengajukan pinjaman virtual atau membayar sebagian pinjaman. |
 | `lunas` | Melunasi seluruh pinjaman aktif. |

@@ -74,6 +74,23 @@ describe("virtual bank limits", () => {
     assert.match(bankMessage("all-in", "tarik semua", "."), /Saldo bank kosong/);
   });
 
+  it("accepts all for whole-balance bank deposits and withdrawals", () => {
+    const balance = getWallet("bank-all")?.balance ?? 0;
+    assert.ok(balance >= 1_000);
+
+    assert.match(bankMessage("bank-all", "tarik all", "."), /Saldo bank kosong/);
+    const deposit = bankMessage("bank-all", "deposit ALL", ".");
+    assert.match(deposit, /Berhasil disetor ke bank Rp100\.000/);
+    assert.equal(getWallet("bank-all")?.balance, 0);
+    assert.equal(getWallet("bank-all")?.bankBalance, balance);
+
+    const withdraw = bankMessage("bank-all", "tarik all", ".");
+    assert.match(withdraw, /Berhasil ditarik dari bank Rp100\.000/);
+    assert.equal(getWallet("bank-all")?.balance, balance);
+    assert.equal(getWallet("bank-all")?.bankBalance, 0);
+    assert.match(bankMessage("bank-all", "tarik all", "."), /Saldo bank kosong/);
+  });
+
   it("accepts shorthand amounts for bank transactions and rejects tiny balances", () => {
     assert.match(bankMessage("short", "deposit 50rb", "."), /Berhasil disetor ke bank Rp50\.000/);
     assert.equal(getWallet("short")?.balance, 50_000);
