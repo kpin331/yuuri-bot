@@ -259,6 +259,74 @@ describe("virtual casino and points", () => {
     } finally { Math.random = original; }
   });
 
+  it("accepts all as the entire wallet balance in every casino game", () => {
+    const original = Math.random;
+    const setBalance = (userId: string, target: number) => {
+      const current = getWallet(userId)!.balance;
+      changeBalance(userId, target - current);
+    };
+    try {
+      assert.equal(validateCasino("slot", "ALL", "all-validate"), null);
+      assert.equal(validateCasino("coin", "all cara", "all-validate"), null);
+      assert.equal(validateCasino("roulette", "all merah", "all-validate"), null);
+      assert.equal(validateCasino("blackjack", "all", "all-validate"), null);
+      assert.equal(validateCasino("slot", "all extra", "all-validate") !== null, true);
+      assert.match(validateCasino("slot", "semua", "all-validate") ?? "", /Format/);
+
+      setBalance("all-low", 50);
+      assert.match(
+        validateCasino("slot", "all", "all-low") ?? "",
+        /Saldo wallet Rp50 di bawah taruhan minimal Rp100/,
+      );
+      setBalance("all-zero", 0);
+      assert.match(
+        validateCasino("coin", "all cara", "all-zero") ?? "",
+        /Saldo wallet Rp0 di bawah taruhan minimal Rp100/,
+      );
+
+      Math.random = () => 0.9;
+      setBalance("all-slot-lose", 100_000);
+      const slotLoss = playCasinoResult("slot", "all", "all-slot-lose");
+      assert.equal(slotLoss.bet, 100_000);
+      assert.match(slotLoss.message, /Belum menang/);
+      assert.equal(getWallet("all-slot-lose")?.balance, 0);
+
+      Math.random = () => 0;
+      setBalance("all-slot-win", 100_000);
+      const slotWin = playCasinoResult("slot", "all", "all-slot-win");
+      assert.equal(slotWin.bet, 100_000);
+      assert.match(slotWin.message, /Menang Rp500\.000/);
+      assert.equal(getWallet("all-slot-win")?.balance, 500_000);
+
+      setBalance("all-coin", 100_000);
+      const coin = playCasinoResult("coin", "all cara", "all-coin");
+      assert.equal(coin.bet, 100_000);
+      assert.match(coin.message, /Menang Rp100\.000/);
+      assert.equal(getWallet("all-coin")?.balance, 200_000);
+
+      setBalance("all-roulette", 100_000);
+      const roulette = playCasinoResult("roulette", "all merah", "all-roulette");
+      assert.equal(roulette.bet, 100_000);
+      assert.match(roulette.message, /Menang Rp100\.000/);
+      assert.equal(getWallet("all-roulette")?.balance, 200_000);
+
+      Math.random = () => 0.9;
+      setBalance("all-blackjack", 50_000);
+      const started = playCasinoResult("blackjack", "all", "all-blackjack");
+      assert.equal(started.bet, 50_000);
+      assert.match(started.message, /Kartu kamu/);
+      assert.equal(getBlackjack("all-blackjack")?.bet, 50_000);
+      assert.equal(getWallet("all-blackjack")?.balance, 0);
+      const settled = playCasinoResult("blackjack", "stand", "all-blackjack");
+      assert.match(settled.message, /Taruhan kalah/);
+      assert.equal(getBlackjack("all-blackjack"), null);
+      assert.equal(getWallet("all-blackjack")?.balance, 0);
+    } finally {
+      Math.random = original;
+      clearBlackjack("all-blackjack");
+    }
+  });
+
   it("enforces three requests per fixed window", () => {
     process.env.RATE_LIMIT = "3";
     assert.equal(checkRateLimit("telegram", "u", 0).allowed, true);

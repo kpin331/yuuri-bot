@@ -14,6 +14,12 @@ const SPACED_UNIT = /^(\d[\d.,]*)\s+(k|rb|ribu|jt|juta|m|miliar|milyar|t|triliun
 function normalizeAmountArgs(args: string): string {
   return args.trim().replace(SPACED_UNIT, "$1$2");
 }
+function isAllStake(raw: string): boolean {
+  return /^all$/i.test(raw.trim());
+}
+function parseStake(raw: string, balance: number): number | null {
+  return isAllStake(raw) ? balance : parseMoneyAmount(raw);
+}
 function total(hand: number[]): number {
   let sum = hand.reduce((n, card) => n + FACE(card), 0);
   let aces = hand.filter((n) => n === 1).length;
@@ -32,11 +38,16 @@ export function validateCasino(game: CasinoGame, args: string, userId: string): 
   }
   if (game === "blackjack" && getBlackjack(userId)) return "Selesaikan permainan blackjack yang sedang berjalan terlebih dahulu.";
   const parts = normalizeAmountArgs(args).split(/\s+/);
-  const parsedBet = parseMoneyAmount(parts[0] ?? "");
+  const parsedBet = parseStake(parts[0] ?? "", wallet.balance);
   if (parsedBet === null) return `Format: .${game} <taruhan>${game === "coin" ? " cara|angka" : game === "roulette" ? " merah|hitam|0-36" : ""}`;
   const bet = parsedBet;
   if (!Number.isSafeInteger(bet)) return "Taruhan harus berupa angka yang masih aman untuk dihitung.";
-  if (bet < MIN_CASINO_BET) return `Taruhan minimal ${money(MIN_CASINO_BET)}.`;
+  if (bet < MIN_CASINO_BET) {
+    if (isAllStake(parts[0] ?? "")) {
+      return `Saldo wallet ${money(wallet.balance)} di bawah taruhan minimal ${money(MIN_CASINO_BET)}.`;
+    }
+    return `Taruhan minimal ${money(MIN_CASINO_BET)}.`;
+  }
   if (bet > wallet.balance) return `⚠️ Saldo tidak cukup. Saldo saat ini ${money(wallet.balance)}.`;
   const maxMultiplier = game === "roulette" ? 36 : game === "blackjack" ? 2.5 : game === "slot" ? 5 : 2;
   const maxPayout = Math.floor(bet * maxMultiplier);
@@ -65,7 +76,7 @@ export function playCasinoResult(game: CasinoGame, args: string, userId: string)
     return { message: continueBlackjack(args.trim().toLowerCase(), userId) };
   }
   const [betText, choice = ""] = normalizeAmountArgs(args).split(/\s+/);
-  const bet = parseMoneyAmount(betText ?? "");
+  const bet = parseStake(betText ?? "", getWallet(userId)?.balance ?? 0);
   if (bet === null) return { message: "Taruhan tidak valid." };
   if (!changeBalance(userId, -bet)) return { message: "Taruhan tidak dapat diproses. Periksa saldo wallet." };
   if (game === "slot") {

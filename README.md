@@ -118,8 +118,8 @@ Anggota dapat mendaftar dengan `.daftar`. Bot menanyakan gender (`1. Pria`, `2. 
 | `nyerah` | Mengakhiri ronde Wordle, menampilkan jawabannya, dan mencatatnya sebagai kekalahan. |
 | `ulartangga`, alias `ular` | Bermain ular tangga lawan bot di papan 1 sampai 100 (Alpha). Menang memberi 20 XP sekali sehari. |
 | `rpg` | Membuat karakter, bertualang, bertarung, dan membeli perlengkapan. `rpg bantuan` menampilkan daftar aksi. |
-| `slot`, `roulette`, `blackjack` | Menjalankan permainan sesuai namanya dengan saldo virtual bot. |
-| `coinflip`, alias `coin` | Menjalankan permainan tebak sisi koin dengan saldo virtual. |
+| `slot`, `roulette`, `blackjack` | Menjalankan permainan sesuai namanya dengan saldo virtual bot. Ganti nominal taruhan dengan `all` untuk mempertaruhkan seluruh saldo wallet. |
+| `coinflip`, alias `coin` | Menjalankan permainan tebak sisi koin dengan saldo virtual. Taruhan juga bisa diisi `all`. |
 | `wallet` | Menampilkan saldo dompet dan Point. |
 | `tukar` | Menukar Point menjadi saldo dompet. |
 | `bank` | Memeriksa saldo bank, menyetor, atau menarik saldo virtual. |

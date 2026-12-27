@@ -117,10 +117,10 @@ function sections(p: string): MenuSection[] {
       icon: "🎲",
       title: "Kasino virtual",
       items: [
-        { name: "slot", label: `${p}slot <taruhan> — Main slot virtual` },
-        { name: "coin", label: `${p}coin <taruhan> cara|angka — Lempar koin` },
-        { name: "roulette", label: `${p}roulette <taruhan> merah|hitam|0-36 — Roulette` },
-        { name: "blackjack", label: `${p}blackjack <taruhan> — Mulai; lanjutkan hit atau stand` },
+        { name: "slot", label: `${p}slot <taruhan|all> — Main slot virtual` },
+        { name: "coin", label: `${p}coin <taruhan|all> cara|angka — Lempar koin` },
+        { name: "roulette", label: `${p}roulette <taruhan|all> merah|hitam|0-36 — Roulette` },
+        { name: "blackjack", label: `${p}blackjack <taruhan|all> — Mulai; lanjutkan hit atau stand` },
       ],
     },
     {

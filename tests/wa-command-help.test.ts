@@ -39,7 +39,7 @@ describe("WhatsApp .cara-pakai", () => {
     } as unknown as IncomingMessage;
 
     await handleIncoming(message);
-    assert.match(sent[0]?.text ?? "", /Cara pakai: \.coinflip <taruhan> cara\|angka/);
+    assert.match(sent[0]?.text ?? "", /Cara pakai: \.coinflip <taruhan\|all> cara\|angka/);
     assert.match(sent[0]?.text ?? "", /Contoh: \.coinflip 1000 cara/);
   });
 });
