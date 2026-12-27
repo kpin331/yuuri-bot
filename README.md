@@ -142,6 +142,8 @@ Jawaban Wordle diambil dari `kata_wordle_indonesia.txt` di folder bot, satu kata
 | `istirahat` | Menambah darah 10% dan kewarasan 15% tanpa biaya, dengan jeda 30 menit. |
 | `job` | Menampilkan 15 profesi, memulai pekerjaan dengan `.job apply <profesi>` (durasi 1-5 menit, gaji Rp4.000-Rp40.000), dan cek status dengan `.job status`. Kondisi tubuh berkurang saat pekerjaan selesai. Selama bekerja hanya command informasi dan pengunduh yang bisa dipakai. |
 
+Kecanduan judi bertambah 10% setiap putaran kasino yang selesai dengan kemenangan, tidak berubah saat kalah, dan bertambah 20% lagi pada setiap putaran ketiga berturut-turut. Jeda 15 menit atau lebih antarputaran mengatur ulang hitungan beruntun.
+
 ### Moderasi dan pengelolaan bot
 
 | Command | Fungsi dan akses |

@@ -1,3 +1,4 @@
+import { recordGamblingOutcome } from "./addiction.js";
 import { changeBalance, clearBlackjack, getBlackjack, getWallet, saveBlackjack, type BlackjackState } from "./casino-storage.js";
 import { getCasinoWinChance } from "./casino-settings.js";
 import { parseMoneyAmount } from "./economy.js";
@@ -76,6 +77,7 @@ export function playCasinoResult(game: CasinoGame, args: string, userId: string)
       : [first, next, next % 5 + 1];
     const win = reels.every((x) => x === reels[0]) ? bet * 5 : reels[0] === reels[1] || reels[1] === reels[2] ? bet * 2 : 0;
     if (win) changeBalance(userId, win);
+    recordGamblingOutcome(userId, win > 0);
     return {
       message: `🎰 ${reels.map((x) => ["🍒", "🍋", "🔔", "⭐", "💎"][x - 1]).join(" | ")}\n${win ? `Menang ${money(win)}!` : "Belum menang."} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`,
       bet,
@@ -86,6 +88,7 @@ export function playCasinoResult(game: CasinoGame, args: string, userId: string)
     const result = rollCasinoWin() ? chosen : chosen === "cara" ? "angka" : "cara";
     const win = result === choice.toLowerCase() ? bet : 0;
     if (win) changeBalance(userId, bet * 2);
+    recordGamblingOutcome(userId, win > 0);
     return {
       message: `🪙 Hasil: ${result}. ${win ? `Menang ${money(win)}!` : "Taruhan kalah."} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`,
       bet,
@@ -102,6 +105,7 @@ export function playCasinoResult(game: CasinoGame, args: string, userId: string)
     const color = result === 0 ? "hijau" : RED_NUMBERS.has(result) ? "merah" : "hitam";
     const payout = wins ? bet * (/^\d+$/.test(choice) ? 36 : 2) : 0;
     if (payout) changeBalance(userId, payout);
+    recordGamblingOutcome(userId, wins);
     return {
       message: `🎡 Angka ${result} (${color}). ${wins ? `Menang ${money(payout - bet)}!` : "Taruhan kalah."} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`,
       bet,
@@ -141,6 +145,7 @@ function finishBlackjack(userId: string, state: BlackjackState): string {
   clearBlackjack(userId);
   const payout = wins ? Math.floor(state.bet * (natural ? 2.5 : 2)) : 0;
   if (payout) changeBalance(userId, payout);
+  recordGamblingOutcome(userId, wins);
   const label = wins ? "Kamu menang!" : "Taruhan kalah.";
   return `🃏 ${label} Saldo: ${money(getWallet(userId)?.balance ?? 0)}.`;
 }

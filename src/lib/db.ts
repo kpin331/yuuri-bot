@@ -129,6 +129,13 @@ export function initDatabase(path: string = getDbPath()): void {
     );
     CREATE INDEX IF NOT EXISTS idx_wa_jobs_ends_at ON wa_jobs(ends_at);
 
+    CREATE TABLE IF NOT EXISTS wa_addiction (
+      user_id         TEXT PRIMARY KEY,
+      streak          INTEGER NOT NULL DEFAULT 0 CHECK(streak >= 0),
+      last_settled_at INTEGER NOT NULL DEFAULT 0,
+      updated_at      INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS wa_groups (
       group_id   TEXT PRIMARY KEY,
       first_seen INTEGER NOT NULL,
