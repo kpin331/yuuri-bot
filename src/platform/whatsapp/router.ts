@@ -21,6 +21,13 @@ import {
 } from "../../lib/db.js";
 import { addXp } from "../../lib/xp-storage.js";
 import { isBalanceFrozen } from "../../lib/casino-storage.js";
+import {
+  getActiveJob,
+  isWorkAllowedCommand,
+  jobCompletionText,
+  settleDueJob,
+  workingLockMessage,
+} from "../../lib/jobs.js";
 import { rollXp } from "../../lib/xp.js";
 import { getWordleSession } from "../../lib/wordle-storage.js";
 import { findCommand } from "./commands/index.js";
@@ -186,6 +193,16 @@ async function gateCurrentMember(message: IncomingMessage, baseRole: Role): Prom
   return gateUnregisteredMember(message, role);
 }
 
+export async function settleDueJobForMessage(message: IncomingMessage): Promise<void> {
+  const settled = settleDueJob(message.userId);
+  if (!settled) return;
+  try {
+    await sendText({ sock: message.sock, jid: settled.job.chatId }, jobCompletionText(settled));
+  } catch (error) {
+    logCommandError("whatsapp pengiriman hasil pekerjaan", error);
+  }
+}
+
 // The main entry point: decides the sender's role, applies the shared anti-abuse
 // rules (ban, rate limit, daily quota), then runs the matching command.
 export async function handleIncoming(message: IncomingMessage): Promise<void> {
@@ -300,6 +317,17 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
     }
     if (message.text.trim()) await runWhatsAppAiReply(message, baseRole, message.text.trim());
     return;
+  }
+
+  await settleDueJobForMessage(message);
+
+  const invoked = findCommand(parsed.name);
+  if (!isWorkAllowedCommand(parsed.name) && !(invoked && isWorkAllowedCommand(invoked.name))) {
+    const activeJob = getActiveJob(message.userId);
+    if (activeJob) {
+      await sendText(reply, workingLockMessage(activeJob));
+      return;
+    }
   }
 
   const adminUtility =

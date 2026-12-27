@@ -115,6 +115,20 @@ export function initDatabase(path: string = getDbPath()): void {
       updated_at   INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS wa_jobs (
+      user_id      TEXT PRIMARY KEY,
+      job_id       TEXT NOT NULL,
+      chat_id      TEXT NOT NULL,
+      started_at   INTEGER NOT NULL,
+      ends_at      INTEGER NOT NULL,
+      salary       INTEGER NOT NULL CHECK(salary > 0),
+      hunger_drain INTEGER NOT NULL DEFAULT 0 CHECK(hunger_drain >= 0),
+      thirst_drain INTEGER NOT NULL DEFAULT 0 CHECK(thirst_drain >= 0),
+      blood_drain  INTEGER NOT NULL DEFAULT 0 CHECK(blood_drain >= 0),
+      sanity_drain INTEGER NOT NULL DEFAULT 0 CHECK(sanity_drain >= 0)
+    );
+    CREATE INDEX IF NOT EXISTS idx_wa_jobs_ends_at ON wa_jobs(ends_at);
+
     CREATE TABLE IF NOT EXISTS wa_groups (
       group_id   TEXT PRIMARY KEY,
       first_seen INTEGER NOT NULL,

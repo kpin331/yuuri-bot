@@ -33,6 +33,7 @@ import { chanceCommand } from "./chance.js";
 import { purgeCommand } from "./purge.js";
 import { economyCommands } from "./economy.js";
 import { survivalCommands } from "./survival.js";
+import { jobCommand } from "./job.js";
 import { broadcastCommand } from "./broadcast.js";
 import { wordleCommand, wordleSurrenderCommand } from "./wordle.js";
 import { ulartanggaCommand } from "./ulartangga.js";
@@ -65,6 +66,7 @@ const ALL: WaCommand[] = [
   chanceCommand,
   ...economyCommands,
   ...survivalCommands,
+  jobCommand,
   broadcastCommand,
   ...rankCommands,
   stickerCommand,

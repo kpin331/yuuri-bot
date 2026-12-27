@@ -140,6 +140,7 @@ Jawaban Wordle diambil dari `kata_wordle_indonesia.txt` di folder bot, satu kata
 | `makan` | Menambah rasa lapar 25% dengan saldo wallet seharga Rp3.000. Tidak ditagih jika rasa lapar sudah 100%. |
 | `minum` | Menambah rasa haus 30% dengan saldo wallet seharga Rp2.000. Tidak ditagih jika rasa haus sudah 100%. |
 | `istirahat` | Menambah darah 10% dan kewarasan 15% tanpa biaya, dengan jeda 30 menit. |
+| `job` | Menampilkan 15 profesi, memulai pekerjaan dengan `.job apply <profesi>` (durasi 1-5 menit, gaji Rp4.000-Rp40.000), dan cek status dengan `.job status`. Kondisi tubuh berkurang saat pekerjaan selesai. Selama bekerja hanya command informasi dan pengunduh yang bisa dipakai. |
 
 ### Moderasi dan pengelolaan bot
 

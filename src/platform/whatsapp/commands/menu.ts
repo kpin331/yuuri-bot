@@ -146,6 +146,7 @@ function sections(p: string): MenuSection[] {
         { name: "makan", label: `${p}makan - Pulihkan rasa lapar 25% (Rp3.000)` },
         { name: "minum", label: `${p}minum - Pulihkan rasa haus 30% (Rp2.000)` },
         { name: "istirahat", label: `${p}istirahat - Pulihkan darah 10% dan kewarasan 15% (jeda 30 menit)` },
+        { name: "job", label: `${p}job list|apply|status - Pilih profesi, mulai bekerja, dan cek status` },
       ],
     },
     {

@@ -1,5 +1,6 @@
 import type { WASocket } from "@whiskeysockets/baileys";
 import { getAllowedGroups } from "./lib/config.js";
+import { startJobScheduler } from "./lib/jobs.js";
 import { startLoanReminderScheduler } from "./lib/loans.js";
 import { registerPanelBridge } from "./lib/panel-bridge.js";
 import { connectWhatsApp, type WhatsAppConnection } from "./platform/whatsapp/connection.js";
@@ -20,6 +21,14 @@ export function startWhatsApp(connect = connectWhatsApp): WhatsAppConnection {
       await socket.sendMessage(jid, { text });
     },
   });
+  const stopJobs = startJobScheduler(
+    async (chatId, text) => {
+      if (!socket?.ws.isOpen) throw new Error("WhatsApp belum tersambung.");
+      await socket.sendMessage(chatId, { text });
+    },
+    5_000,
+    () => socket?.ws.isOpen === true,
+  );
   const stopPanel = registerPanelBridge({
     targets: () => getAllowedGroups().map(id => ({
       platform: "whatsapp", id, ready: !!socket?.ws.isOpen,
@@ -35,6 +44,7 @@ export function startWhatsApp(connect = connectWhatsApp): WhatsAppConnection {
   return {
     close: async () => {
       stopReminders();
+      stopJobs();
       stopPanel();
       await connection.close();
     },
