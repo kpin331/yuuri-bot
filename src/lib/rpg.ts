@@ -32,6 +32,48 @@ function stats(c: Character) {
   const base = CLASSES[c.role];
   return { hp: base.hp + (level(c) - 1) * 8, mana: base.mana, attack: base.attack + (level(c) - 1) * 2 + c.weapon * 4, armor: base.armor + c.armor * 2 };
 }
+export interface RpgSnapshot {
+  role: Role;
+  level: number;
+  maxLevel: boolean;
+  xp: number;
+  xpIntoLevel: number;
+  maxHp: number;
+  maxMana: number;
+  attack: number;
+  defense: number;
+  gold: number;
+  materials: number;
+  weapon: number;
+  armor: number;
+  storedPotions: number;
+  wins: number;
+  questDone: boolean;
+  questClaimed: boolean;
+}
+export function snapshotRpg(c: Character): RpgSnapshot {
+  const lv = level(c);
+  const s = stats(c);
+  return {
+    role: c.role,
+    level: lv,
+    maxLevel: lv >= MAX_LEVEL,
+    xp: c.xp,
+    xpIntoLevel: c.xp % 100,
+    maxHp: s.hp,
+    maxMana: s.mana,
+    attack: s.attack,
+    defense: s.armor,
+    gold: c.gold,
+    materials: c.materials,
+    weapon: c.weapon,
+    armor: c.armor,
+    storedPotions: c.storedPotions ?? 0,
+    wins: c.wins,
+    questDone: c.wins > 0,
+    questClaimed: c.questClaimed,
+  };
+}
 export function createCharacter(role: Role): Character {
   return { role, xp: 0, gold: 0, materials: 0, weapon: 0, armor: 0, wins: 0, questClaimed: false, storedPotions: 0, adventure: null };
 }

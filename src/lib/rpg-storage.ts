@@ -3,6 +3,13 @@ import { getWallet, isBalanceFrozen } from "./casino-storage.js";
 import { prepareRpgPurchase, renderRpgShop } from "./rpg-shop.js";
 import { actRpg, CLASSES, createCharacter, renderRpg, renderRpgHelp, ROLE_ICONS, type Character, type Role } from "./rpg.js";
 
+export function getRpgCharacter(platform: string, userId: string): Character | null {
+  const db = getDb();
+  if (!db) return null;
+  const row = db.prepare("SELECT state FROM rpg_characters WHERE platform = ? AND user_id = ?").get(platform, userId) as { state: string } | undefined;
+  return row ? JSON.parse(row.state) : null;
+}
+
 export function handleRpg(platform: string, userId: string, input: string, prefix: string, messageId: string): string {
   const db = getDb();
   if (!db) return "Penyimpanan RPG sedang tidak tersedia.";
