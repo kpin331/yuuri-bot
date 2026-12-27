@@ -104,6 +104,17 @@ export function initDatabase(path: string = getDbPath()): void {
       updated_at   INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS wa_survival (
+      user_id      TEXT PRIMARY KEY,
+      hunger       INTEGER NOT NULL DEFAULT 100 CHECK(hunger BETWEEN 0 AND 100),
+      thirst       INTEGER NOT NULL DEFAULT 100 CHECK(thirst BETWEEN 0 AND 100),
+      blood        INTEGER NOT NULL DEFAULT 100 CHECK(blood BETWEEN 0 AND 100),
+      sanity       INTEGER NOT NULL DEFAULT 100 CHECK(sanity BETWEEN 0 AND 100),
+      addiction    INTEGER NOT NULL DEFAULT 0 CHECK(addiction BETWEEN 0 AND 100),
+      last_rest_at INTEGER NOT NULL DEFAULT 0,
+      updated_at   INTEGER NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS wa_groups (
       group_id   TEXT PRIMARY KEY,
       first_seen INTEGER NOT NULL,

@@ -138,6 +138,17 @@ function sections(p: string): MenuSection[] {
       ],
     },
     {
+      slug: "survival",
+      icon: "❤️",
+      title: "Survival",
+      items: [
+        { name: "me", label: `${p}me - Lihat kondisi harian dan persentasenya` },
+        { name: "makan", label: `${p}makan - Pulihkan rasa lapar 25% (Rp3.000)` },
+        { name: "minum", label: `${p}minum - Pulihkan rasa haus 30% (Rp2.000)` },
+        { name: "istirahat", label: `${p}istirahat - Pulihkan darah 10% dan kewarasan 15% (jeda 30 menit)` },
+      ],
+    },
+    {
       slug: "pengunduh",
       icon: "📥",
       title: "Pengunduh",

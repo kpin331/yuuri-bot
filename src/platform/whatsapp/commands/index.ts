@@ -32,6 +32,7 @@ import { casinoCommands } from "./casino.js";
 import { chanceCommand } from "./chance.js";
 import { purgeCommand } from "./purge.js";
 import { economyCommands } from "./economy.js";
+import { survivalCommands } from "./survival.js";
 import { broadcastCommand } from "./broadcast.js";
 import { wordleCommand, wordleSurrenderCommand } from "./wordle.js";
 import { ulartanggaCommand } from "./ulartangga.js";
@@ -63,6 +64,7 @@ const ALL: WaCommand[] = [
   ...casinoCommands,
   chanceCommand,
   ...economyCommands,
+  ...survivalCommands,
   broadcastCommand,
   ...rankCommands,
   stickerCommand,

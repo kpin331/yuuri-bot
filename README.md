@@ -132,6 +132,15 @@ Anggota dapat mendaftar dengan `.daftar`. Bot menanyakan gender (`1. Pria`, `2. 
 
 Jawaban Wordle diambil dari `kata_wordle_indonesia.txt` di folder bot, satu kata lima huruf per baris. Daftar dibaca sekali saat ronde pertama dimulai lalu disimpan di memori; mulai ulang bot setelah mengubah file. Jika file tidak ada, bot memakai daftar bawaan.
 
+### Survival
+
+| Command | Fungsi |
+| --- | --- |
+| `me` | Menampilkan kartu kondisi berisi bar dan persentase rasa lapar, rasa haus, darah, kewarasan, dan kecanduan judi. |
+| `makan` | Menambah rasa lapar 25% dengan saldo wallet seharga Rp3.000. Tidak ditagih jika rasa lapar sudah 100%. |
+| `minum` | Menambah rasa haus 30% dengan saldo wallet seharga Rp2.000. Tidak ditagih jika rasa haus sudah 100%. |
+| `istirahat` | Menambah darah 10% dan kewarasan 15% tanpa biaya, dengan jeda 30 menit. |
+
 ### Moderasi dan pengelolaan bot
 
 | Command | Fungsi dan akses |
