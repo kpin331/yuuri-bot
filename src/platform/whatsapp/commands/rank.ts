@@ -1,4 +1,5 @@
-import { getLeaderboard, getXp, isXpStorageReady } from "../../../lib/xp-storage.js";
+import { getGlobalLeaderboard, getLeaderboard, getXp, isXpStorageReady } from "../../../lib/xp-storage.js";
+import { getCommandPrefix } from "../../../lib/config.js";
 import { levelProgress } from "../../../lib/xp.js";
 import { replyTo, sendText } from "../reply.js";
 import type { WaCommand } from "../types.js";
@@ -40,7 +41,7 @@ export const rankCommands: WaCommand[] = [
     name: "leaderboard",
     free: true,
     groupOnly: true,
-    run: async ({ message, ownerOverride }) => {
+    run: async ({ message, args, ownerOverride }) => {
       const reply = replyTo(message);
       if (!message.isGroup && !ownerOverride) {
         await sendText(reply, GROUP_ONLY);
@@ -51,14 +52,29 @@ export const rankCommands: WaCommand[] = [
         return;
       }
 
-      const rows = await getLeaderboard("whatsapp", message.chatId, 10);
+      const mode = args.trim().toLowerCase();
+      if (mode !== "" && mode !== "global") {
+        const prefix = getCommandPrefix();
+        await sendText(reply, `Format: ${prefix}leaderboard atau ${prefix}leaderboard global.`);
+        return;
+      }
+
+      const global = mode === "global";
+      const rows = global
+        ? await getGlobalLeaderboard("whatsapp", 10)
+        : await getLeaderboard("whatsapp", message.chatId, 10);
       if (rows.length === 0) {
-        await sendText(reply, "Belum ada XP di grup ini. Gunakan perintah bot untuk mulai mengumpulkannya.");
+        await sendText(
+          reply,
+          global
+            ? "Belum ada XP di grup mana pun. Gunakan perintah bot untuk mulai mengumpulkannya."
+            : "Belum ada XP di grup ini. Gunakan perintah bot untuk mulai mengumpulkannya.",
+        );
         return;
       }
 
       const medals = ["🥇", "🥈", "🥉"];
-      const lines = ["🏆 Peringkat XP", ""];
+      const lines = [global ? "🌍 Peringkat XP Global" : "🏆 Peringkat XP", ""];
       rows.forEach((row, index) => {
         const place = medals[index] ?? `${index + 1}.`;
         const progress = levelProgress(row.xp);

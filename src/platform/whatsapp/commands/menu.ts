@@ -46,7 +46,7 @@ function sections(p: string): MenuSection[] {
         { name: "groupinfo", label: "!groupinfo — Tampilkan info grup (admin grup)" },
         { name: "quota", label: `${p}quota — Lihat kuota dan paket isi ulang minimum, basic, max` },
         { name: "rank", label: `${p}rank — Tampilkan tingkat dan XP di grup ini` },
-        { name: "leaderboard", label: `${p}leaderboard — Tampilkan peringkat XP grup ini` },
+        { name: "leaderboard", label: `${p}leaderboard [global] - Peringkat XP grup ini atau semua grup` },
         { name: "wallet", label: `${p}wallet — Tampilkan saldo virtual dan Point` },
         { name: "cara-pakai", label: `${p}cara-pakai <command> - Cari cara kerja dan cara pakai command` },
       ],

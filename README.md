@@ -67,7 +67,7 @@ Anggota dapat mendaftar dengan `.daftar`. Bot menanyakan gender (`1. Pria`, `2. 
 | `.cara-pakai` | Menampilkan petunjuk command tertentu. WhatsApp juga menerima `.cara_pakai`. |
 | `userinfo` | Menampilkan informasi dan statistik pengguna. |
 | `rank` | Menampilkan level dan XP pengguna di grup. |
-| `leaderboard` | Menampilkan peringkat XP grup. |
+| `leaderboard` | Menampilkan 10 peringkat XP teratas di grup. Tambahkan `global` untuk menjumlahkan XP dari semua grup. Tetap khusus grup; pemilik dapat memakai `$leaderboard global` di chat pribadi. |
 | `quota` | Memeriksa sisa kuota dan membeli paket isi ulang dengan saldo virtual. |
 | `d` | Menghapus pesan yang dibalas. Untuk menghapus pesan anggota grup, bot perlu menjadi admin. |
 
