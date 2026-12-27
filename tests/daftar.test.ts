@@ -243,7 +243,7 @@ describe("WhatsApp registration gating", () => {
     assert.deepEqual(await send("1", phone), expected);
     bratStore.delete(chatId, phone);
 
-    playStore.create({ chatId, userId: phone, stage: "choose", results: [] });
+    playStore.create({ chatId, userId: phone, results: [] });
     assert.deepEqual(await send("1", phone), expected);
     playStore.delete(chatId, phone);
   });

@@ -2,7 +2,6 @@ import { escapeHtml } from "./info.js";
 
 export const SEARCH_COUNT = 10;
 export const SESSION_TTL_MS = 2 * 60 * 1000;
-export const SEARCH_TIMEOUT_MS = 60_000;
 export const PROBE_TIMEOUT_MS = 60_000;
 export const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -71,14 +70,6 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
 }
 
-function entryUrl(entry: Record<string, unknown>, id: string | undefined): string | undefined {
-  const candidates = [entry.webpage_url, entry.url, entry.original_url];
-  for (const candidate of candidates) {
-    if (typeof candidate === "string" && /^https?:\/\//i.test(candidate)) return candidate;
-  }
-  return id ? `https://www.youtube.com/watch?v=${id}` : undefined;
-}
-
 function entryThumbnail(entry: Record<string, unknown>, id: string | undefined, url: string): string | undefined {
   const values = [entry.thumbnail, ...(Array.isArray(entry.thumbnails) ? entry.thumbnails.map((item) => asRecord(item)?.url) : [])];
   const thumbnail = values.find((value) => typeof value === "string" && /^https?:\/\//i.test(value));
@@ -98,44 +89,6 @@ function entryThumbnail(entry: Record<string, unknown>, id: string | undefined, 
     return undefined;
   }
   return undefined;
-}
-
-export function parseSearchEntries(raw: unknown, count: number = SEARCH_COUNT): SearchResult[] {
-  const root = asRecord(raw);
-  if (!root || !Array.isArray(root.entries)) return [];
-
-  const results: SearchResult[] = [];
-  for (const item of root.entries) {
-    const entry = asRecord(item);
-    if (!entry) continue;
-
-    const id = typeof entry.id === "string" ? entry.id : undefined;
-    const rawTitle = typeof entry.title === "string" ? entry.title.trim() : "";
-    const title = rawTitle || id || "";
-    const url = entryUrl(entry, id);
-    if (!title || !url) continue;
-
-    const uploader =
-      typeof entry.uploader === "string"
-        ? entry.uploader
-        : typeof entry.channel === "string"
-          ? entry.channel
-          : undefined;
-
-    results.push({
-      index: results.length + 1,
-      id: id ?? "",
-      title,
-      url,
-      duration: typeof entry.duration === "number" ? entry.duration : undefined,
-      uploader,
-      thumbnail: entryThumbnail(entry, id, url),
-    });
-
-    if (results.length >= count) break;
-  }
-
-  return results;
 }
 
 export function extractPlayMeta(raw: unknown): PlayMeta | null {
@@ -175,7 +128,7 @@ export function formatSearchList(results: SearchResult[]): string {
     const suffix = time ? ` <i>(${time})</i>` : "";
     return `${result.index}. ${escapeHtml(truncate(result.title, 64))}${suffix}`;
   });
-  return ["🔎 <b>Hasil pencarian</b>", ...lines].join("\n");
+  return ["🔎 <b>Hasil YouTube Music</b>", ...lines].join("\n");
 }
 
 export function buildPlayCaption(meta: PlayMeta, kind: PlayKind): string {

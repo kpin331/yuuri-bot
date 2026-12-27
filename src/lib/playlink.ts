@@ -3,13 +3,14 @@ import {
   getSpotifyClientId,
   getSpotifyClientSecret,
 } from "./config.js";
-import type { PlayMeta } from "./play.js";
-import { probeInfo, searchYouTube } from "./youtube.js";
+import type { PlayMeta, SearchResult } from "./play.js";
+import { probeInfo } from "./youtube.js";
+import { searchYouTubeMusic, YTMUSIC_SEARCH_FAILED_MESSAGE } from "./ytmusic.js";
 
 // Link handling for /play (.play). Plain text is treated as a search query;
 // supported links are turned into something the downloader (yt-dlp) understands.
-// Spotify cannot be downloaded, so its track is looked up and matched to a
-// YouTube search instead.
+// Spotify cannot be downloaded, so its track is looked up in YouTube Music
+// instead.
 
 export type PlaySource = "youtube" | "youtube-music" | "soundcloud" | "spotify";
 
@@ -271,23 +272,38 @@ async function fetchSpotifyTrack(trackId: string, url: string): Promise<SpotifyT
   return fetchSpotifyOEmbed(url);
 }
 
-async function resolveSpotify(url: string): Promise<PlayResolve> {
+export interface PlayResolveDeps {
+  searchMusic: (query: string) => Promise<SearchResult[]>;
+  probe: typeof probeInfo;
+}
+
+const DEFAULT_RESOLVE_DEPS: PlayResolveDeps = {
+  searchMusic: searchYouTubeMusic,
+  probe: probeInfo,
+};
+
+async function resolveSpotify(url: string, deps: PlayResolveDeps): Promise<PlayResolve> {
   const trackId = spotifyTrackId(new URL(url));
   if (!trackId) return { type: "error", message: UNSUPPORTED_MESSAGE };
 
   const track = await fetchSpotifyTrack(trackId, url);
   if (!track) {
-    return { type: "error", message: "Tautan Spotify tidak dapat dibaca. Coba lagi atau kirim tautan YouTube." };
+    return { type: "error", message: "Tautan Spotify tidak dapat dibaca. Coba lagi atau kirim tautan YouTube Music." };
   }
 
   const query = track.artist ? `${track.artist} - ${track.title}` : track.title;
-  const results = await searchYouTube(query);
+  let results: SearchResult[];
+  try {
+    results = await deps.searchMusic(query);
+  } catch {
+    return { type: "error", message: YTMUSIC_SEARCH_FAILED_MESSAGE };
+  }
   if (results.length === 0) {
-    return { type: "error", message: `Tidak ditemukan hasil yang cocok di YouTube untuk "${query}".` };
+    return { type: "error", message: `Tidak ditemukan lagu yang cocok di YouTube Music untuk "${query}".` };
   }
 
   const best = results[0]!;
-  const probed = await probeInfo(best.url);
+  const probed = await deps.probe(best.url);
   const meta: PlayMeta = probed?.meta ?? {
     id: best.id,
     title: best.title,
@@ -336,12 +352,15 @@ async function resolveSoundCloudRedirect(url: string): Promise<string> {
 
 // The single entry point both platforms use: turns any /play input into either a
 // search query or downloadable media with resolved metadata.
-export async function resolvePlayInput(input: string): Promise<PlayResolve> {
+export async function resolvePlayInput(
+  input: string,
+  deps: PlayResolveDeps = DEFAULT_RESOLVE_DEPS,
+): Promise<PlayResolve> {
   const parsed = parsePlayLink(input);
   if (parsed.type === "search") return { type: "search", query: input.trim() };
   if (parsed.type === "error") return { type: "error", message: parsed.message };
 
-  if (parsed.source === "spotify") return resolveSpotify(parsed.url);
+  if (parsed.source === "spotify") return resolveSpotify(parsed.url, deps);
 
   let target: { source: PlaySource; url: string } = { source: parsed.source, url: parsed.url };
   if (parsed.source === "soundcloud") {
@@ -353,7 +372,7 @@ export async function resolvePlayInput(input: string): Promise<PlayResolve> {
     }
   }
 
-  const probed = await probeInfo(target.url);
+  const probed = await deps.probe(target.url);
   if (!probed) return { type: "error", message: UNREADABLE_MESSAGE };
 
   const tooLong = durationLimitError(probed.meta, getMaxDurationMinutes());

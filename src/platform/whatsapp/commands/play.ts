@@ -2,177 +2,165 @@ import { logCommandError } from "../../../lib/command-error.js";
 import { readFile } from "node:fs/promises";
 import { getCommandPrefix, getMaxDurationMinutes } from "../../../lib/config.js";
 import { exceedsUploadLimit, uploadLimitError } from "../../../lib/media.js";
-import {
-  buildPlayCaption,
-  formatSearchList,
-  type PlayKind,
-  type PlayMeta,
-} from "../../../lib/play.js";
+import { formatSearchList, type PlayMeta, type SearchResult } from "../../../lib/play.js";
 import { DURATION_LIMIT_MESSAGE, durationLimitError, parsePlayLink, resolvePlayInput } from "../../../lib/playlink.js";
-import { fetchPlayThumbnail } from "../../../lib/play-thumbnail.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
-import { downloadAudio, downloadVideo, probeInfo, searchYouTube } from "../../../lib/youtube.js";
-import { isMediaSendTimeout, replyTo, sendAudio, sendImage, sendText, sendVideo, withProcessingReaction } from "../reply.js";
-import { WaPlaySessionStore, type WaPlaySession } from "../session.js";
+import { downloadAudio, probeInfo } from "../../../lib/youtube.js";
+import {
+  searchYouTubeMusic,
+  YTMUSIC_EMPTY_MESSAGE,
+  YTMUSIC_SEARCH_FAILED_MESSAGE,
+} from "../../../lib/ytmusic.js";
+import { isMediaSendTimeout, replyTo, sendAudio, sendText, withProcessingReaction } from "../reply.js";
+import { WaPlaySessionStore } from "../session.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
 export const playStore = new WaPlaySessionStore();
 
-function formatPrompt(meta: PlayMeta, note?: string): string {
-  const caption = htmlToWhatsApp(buildPlayCaption(meta, "video"));
-  const noteLine = note ? `\n\nℹ️ ${note}` : "";
-  return `${caption}${noteLine}\n\nBalas *1* untuk audio atau *2* untuk video.`;
+export interface PlayDeliveryDeps {
+  probe: typeof probeInfo;
+  download: typeof downloadAudio;
 }
 
-async function sendFormatPrompt(message: IncomingMessage, meta: PlayMeta, note?: string): Promise<void> {
+export interface PlayCommandDeps extends PlayDeliveryDeps {
+  searchMusic: (query: string) => Promise<SearchResult[]>;
+}
+
+const DEFAULT_DEPS: PlayDeliveryDeps = { probe: probeInfo, download: downloadAudio };
+const DEFAULT_COMMAND_DEPS: PlayCommandDeps = { ...DEFAULT_DEPS, searchMusic: searchYouTubeMusic };
+
+async function downloadAndSendAudio(
+  message: IncomingMessage,
+  target: { url: string; meta: PlayMeta; infoJson?: string },
+  deps: PlayDeliveryDeps = DEFAULT_DEPS,
+): Promise<boolean> {
   const reply = replyTo(message);
-  if (meta.thumbnail) {
-    const thumbnail = await fetchPlayThumbnail(meta.thumbnail);
-    if (thumbnail) {
-      let imageSent = false;
-      try {
-        const caption = htmlToWhatsApp(buildPlayCaption(meta, "video"));
-        await sendImage(reply, thumbnail.data, caption, thumbnail.fileName);
-        imageSent = true;
-      } catch (error) {
-        logCommandError("whatsapp .play", error);
-        // Keep the text prompt available when sending the preview image fails.
-      }
-      if (imageSent) {
-        const noteLine = note ? `\n${note}\n` : "";
-        await sendText(reply, `${noteLine}Balas *1* untuk audio atau *2* untuk video.`);
-        return;
-      }
+  await sendText(reply, "Sedang mengunduh audio…");
+  const dir = await makeTempDir("wa-play");
+  try {
+    const result = await deps.download(dir, target.url, { infoJson: target.infoJson });
+    if (!result) {
+      await sendText(reply, "Pengunduhan gagal.");
+      return false;
     }
+
+    const buffer = await readFile(result.path);
+    if (exceedsUploadLimit(buffer.length)) {
+      await sendText(reply, uploadLimitError(buffer.length));
+      return false;
+    }
+
+    await sendAudio(reply, buffer, target.meta.duration);
+    return true;
+  } catch (error) {
+    logCommandError("whatsapp .play", error);
+    if (isMediaSendTimeout(error)) return false;
+    const reason = error instanceof Error ? error.message : String(error);
+    await sendText(reply, `Pengunduhan gagal: ${reason}`);
+    return false;
+  } finally {
+    await removeDir(dir);
   }
-  await sendText(reply, formatPrompt(meta, note));
 }
 
-async function deliver(message: IncomingMessage, session: WaPlaySession, kind: PlayKind): Promise<void> {
+async function searchAndList(
+  message: IncomingMessage,
+  query: string,
+  deps: PlayCommandDeps,
+): Promise<void> {
   const reply = replyTo(message);
-  const url = session.selected?.url;
-  if (!url) {
-    await sendText(reply, `Pilihan itu kedaluwarsa. Mulai lagi dengan ${getCommandPrefix()}play.`);
+  await withProcessingReaction(message, async () => {
+    await sendText(reply, "Sedang mencari lagu di YouTube Music…");
+    let results: SearchResult[];
+    try {
+      results = await deps.searchMusic(query);
+    } catch (error) {
+      logCommandError("whatsapp .play", error);
+      await sendText(reply, YTMUSIC_SEARCH_FAILED_MESSAGE);
+      return false;
+    }
+    if (results.length === 0) {
+      await sendText(reply, YTMUSIC_EMPTY_MESSAGE);
+      return false;
+    }
+
+    playStore.create({
+      chatId: message.chatId,
+      userId: message.userId,
+      results,
+    });
+    await sendText(reply, htmlToWhatsApp(formatSearchList(results)));
+  });
+}
+
+async function playLink(
+  message: IncomingMessage,
+  query: string,
+  deps: PlayCommandDeps,
+): Promise<void> {
+  const reply = replyTo(message);
+  await withProcessingReaction(message, async () => {
+    await sendText(reply, "Sedang mengambil info media…");
+    const resolved = await resolvePlayInput(query, {
+      searchMusic: deps.searchMusic,
+      probe: deps.probe,
+    });
+    if (resolved.type === "error") {
+      await sendText(reply, resolved.message);
+      return false;
+    }
+    if (resolved.type !== "media") return false;
+
+    const { url, meta, infoJson } = resolved.value;
+    const sent = await downloadAndSendAudio(message, { url, meta, infoJson }, deps);
+    return sent ? undefined : false;
+  });
+}
+
+export async function runPlay(
+  message: IncomingMessage,
+  args: string,
+  deps: PlayCommandDeps = DEFAULT_COMMAND_DEPS,
+): Promise<void> {
+  const reply = replyTo(message);
+  const prefix = getCommandPrefix();
+  const query = args.trim();
+
+  if (!query) {
+    await sendText(reply, `Cara pakai: ${prefix}play <judul lagu atau tautan>`);
     return;
   }
 
-  const meta = session.meta;
-  await withProcessingReaction(message, async () => {
-    await sendText(reply, kind === "audio" ? "Sedang mengunduh audio…" : "Sedang mengunduh video…");
+  const parsed = parsePlayLink(query);
 
-    const dir = await makeTempDir("wa-play");
-    try {
-      const result = kind === "audio"
-        ? await downloadAudio(dir, url, { infoJson: session.infoJson })
-        : await downloadVideo(dir, url, { infoJson: session.infoJson, duration: meta?.duration });
-      if (!result) {
-        await sendText(reply, "Pengunduhan gagal.");
-        return false;
-      }
+  // Unsupported domain or a playlist/album link: reject without any network call.
+  if (parsed.type === "error") {
+    await sendText(reply, parsed.message);
+    return;
+  }
 
-      const buffer = await readFile(result.path);
-      if (exceedsUploadLimit(buffer.length)) {
-        await sendText(reply, uploadLimitError(buffer.length));
-        return false;
-      }
+  if (parsed.type === "search") {
+    await searchAndList(message, query, deps);
+    return;
+  }
 
-      if (kind === "audio") {
-        await sendAudio(reply, buffer, meta?.duration);
-      } else {
-        const caption = meta ? htmlToWhatsApp(buildPlayCaption(meta, kind)) : undefined;
-        await sendVideo(reply, buffer, caption);
-      }
-    } catch (error) {
-      logCommandError("whatsapp .play", error);
-      if (isMediaSendTimeout(error)) return false;
-      const reason = error instanceof Error ? error.message : String(error);
-      await sendText(reply, `Pengunduhan gagal: ${reason}`);
-      return false;
-    } finally {
-      await removeDir(dir);
-    }
-  });
+  await playLink(message, query, deps);
 }
 
 export const playCommand: WaCommand = {
   name: "play",
   run: async ({ message, args }) => {
-    const reply = replyTo(message);
-    const prefix = getCommandPrefix();
-    const query = args.trim();
-
-    if (!query) {
-      await sendText(reply, `Cara pakai: ${prefix}play <judul lagu atau tautan>`);
-      return;
-    }
-
-    const parsed = parsePlayLink(query);
-
-    // Unsupported domain or a playlist/album link: reject without any network call.
-    if (parsed.type === "error") {
-      await sendText(reply, parsed.message);
-      return;
-    }
-
-    if (parsed.type === "search") {
-      await withProcessingReaction(message, async () => {
-        await sendText(reply, "Sedang mencari di YouTube…");
-        const results = await searchYouTube(query);
-        if (results.length === 0) {
-          await sendText(reply, "Tidak ada hasil yang ditemukan.");
-          return false;
-        }
-
-        playStore.create({
-          chatId: message.chatId,
-          userId: message.userId,
-          stage: "choose",
-          results,
-        });
-        await sendText(reply, htmlToWhatsApp(formatSearchList(results)));
-      });
-      return;
-    }
-
-    await withProcessingReaction(message, async () => {
-      await sendText(reply, "Sedang mengambil info media…");
-      const resolved = await resolvePlayInput(query);
-      if (resolved.type === "error") {
-        await sendText(reply, resolved.message);
-        return false;
-      }
-      if (resolved.type !== "media") return false;
-
-      const { value } = resolved;
-      const note = value.matchedFromYouTube ? `Hasil yang cocok dari YouTube: ${value.matchedQuery}` : undefined;
-
-      playStore.create({
-        chatId: message.chatId,
-        userId: message.userId,
-        stage: "format",
-        results: [],
-        selected: {
-          index: 1,
-          id: value.meta.id ?? "",
-          title: value.meta.title,
-          url: value.url,
-          duration: value.meta.duration,
-          uploader: value.meta.uploader,
-        },
-        meta: value.meta,
-        infoJson: value.infoJson,
-        note,
-      });
-      await sendFormatPrompt(message, value.meta, note);
-    });
+    await runPlay(message, args);
   },
 };
 
-// Handles the plain-text follow-ups for an in-progress ".play" (a number to pick
-// a result, then audio/video). Returns true when the message was consumed, so
-// the router does not treat it as a new command.
-export async function maybeHandlePlayReply(message: IncomingMessage): Promise<boolean> {
+// Handles the numbered follow-up for an in-progress ".play". Returns true when
+// the message was consumed, so the router does not treat it as a new command.
+export async function maybeHandlePlayReply(
+  message: IncomingMessage,
+  deps: PlayDeliveryDeps = DEFAULT_DEPS,
+): Promise<boolean> {
   const session = playStore.get(message.chatId, message.userId);
   if (!session) return false;
 
@@ -183,61 +171,50 @@ export async function maybeHandlePlayReply(message: IncomingMessage): Promise<bo
   // Let real commands through instead of swallowing them.
   if (text.startsWith(prefix) || text.startsWith("$") || text.startsWith("!")) return false;
 
-  if (session.stage === "choose") {
-    const num = Number.parseInt(text, 10);
-    if (!Number.isInteger(num) || num < 1 || num > session.results.length) {
-      await sendText(
-        reply,
-        `Balas dengan angka 1 sampai ${session.results.length}, atau kirim ${prefix}play <kata kunci> untuk mencari lagi.`,
-      );
-      return true;
-    }
+  const num = Number.parseInt(text, 10);
+  if (!/^\d+$/.test(text) || num < 1 || num > session.results.length) {
+    await sendText(
+      reply,
+      `Balas dengan angka 1 sampai ${session.results.length}, atau kirim ${prefix}play <kata kunci> untuk mencari lagi.`,
+    );
+    return true;
+  }
 
-    const selected = session.results[num - 1]!;
-    const maxMinutes = getMaxDurationMinutes();
-    if (durationLimitError({ title: selected.title, duration: selected.duration }, maxMinutes)) {
-      await sendText(reply, DURATION_LIMIT_MESSAGE);
-      return true;
-    }
-    await withProcessingReaction(message, async () => {
-      const probed = selected.duration === undefined ? await probeInfo(selected.url) : null;
-      const meta: PlayMeta = probed
-        ? { ...probed.meta, thumbnail: probed.meta.thumbnail ?? selected.thumbnail }
-        : {
-          id: selected.id,
-          title: selected.title,
-          uploader: selected.uploader,
-          duration: selected.duration,
-          webpageUrl: selected.url,
-          thumbnail: selected.thumbnail,
-        };
-      if (durationLimitError(meta, maxMinutes)) {
-        await sendText(reply, DURATION_LIMIT_MESSAGE);
-        return false;
+  const selected = session.results[num - 1]!;
+  const maxMinutes = getMaxDurationMinutes();
+  if (durationLimitError({ title: selected.title, duration: selected.duration }, maxMinutes)) {
+    await sendText(reply, DURATION_LIMIT_MESSAGE);
+    return true;
+  }
+
+  await withProcessingReaction(message, async () => {
+    let infoJson: string | undefined;
+    let meta: PlayMeta = {
+      id: selected.id,
+      title: selected.title,
+      uploader: selected.uploader,
+      duration: selected.duration,
+      webpageUrl: selected.url,
+      thumbnail: selected.thumbnail,
+    };
+
+    if (selected.duration === undefined) {
+      await sendText(reply, "Sedang mengambil info media…");
+      const probed = await deps.probe(selected.url);
+      if (probed) {
+        infoJson = probed.infoJson;
+        meta = { ...probed.meta, thumbnail: probed.meta.thumbnail ?? selected.thumbnail };
       }
-      session.selected = selected;
-      session.meta = meta;
-      session.infoJson = probed?.infoJson;
-      session.stage = "format";
-      await sendFormatPrompt(message, meta);
-    });
-    return true;
-  }
+    }
 
-  const choice = text.toLowerCase();
-  const kind: PlayKind | null =
-    choice === "1" || choice === "a" || choice === "audio"
-      ? "audio"
-      : choice === "2" || choice === "v" || choice === "video"
-        ? "video"
-        : null;
+    if (durationLimitError(meta, maxMinutes)) {
+      await sendText(reply, DURATION_LIMIT_MESSAGE);
+      return false;
+    }
 
-  if (!kind) {
-    await sendText(reply, "Balas *1* untuk audio atau *2* untuk video.");
-    return true;
-  }
-
-  playStore.delete(message.chatId, message.userId);
-  await deliver(message, session, kind);
+    playStore.delete(session.chatId, session.userId);
+    const sent = await downloadAndSendAudio(message, { url: selected.url, meta, infoJson }, deps);
+    return sent ? undefined : false;
+  });
   return true;
 }

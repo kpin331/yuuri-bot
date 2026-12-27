@@ -90,7 +90,7 @@ function sections(p: string): MenuSection[] {
       icon: "🎬",
       title: "Multimedia",
       items: [
-        { name: "play", label: `${p}play — Cari di YouTube lalu kirim audio atau video` },
+        { name: "play", label: `${p}play - Cari lagu di YouTube Music lalu kirim audio` },
         { name: "brat", label: `${p}brat <teks> — Buat gambar atau animasi brat` },
         { name: "burik", label: `${p}burik (JPEG 176 px atau 3GP 176×144 8 fps)` },
         { name: "swg", label: `${p}swg <keterangan> - Kirim foto atau video ke status dan sebut grup ini` },

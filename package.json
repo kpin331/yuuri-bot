@@ -26,7 +26,8 @@
     "protobufjs": "7.6.6",
     "qrcode": "^1.5.4",
     "qrcode-terminal": "^0.12.0",
-    "sharp": "^0.35.6"
+    "sharp": "^0.35.6",
+    "ytmusic-api": "6.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",

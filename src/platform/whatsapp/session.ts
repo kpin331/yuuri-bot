@@ -1,20 +1,13 @@
-import type { PlayMeta, SearchResult } from "../../lib/play.js";
+import type { SearchResult } from "../../lib/play.js";
 
-// WhatsApp has no inline keyboards, so ".play" is driven by plain replies:
-// the user is shown a numbered list, then replies with a number, then picks
-// audio or video. This keeps one in-progress selection per chat+user.
+// WhatsApp has no inline keyboards, so ".play" lists song matches and waits
+// for one numbered reply before downloading the audio. One session per
+// chat+user.
 export interface WaPlaySession {
   key: string;
   chatId: string;
   userId: string;
-  stage: "choose" | "format";
   results: SearchResult[];
-  selected?: SearchResult;
-  meta?: PlayMeta;
-  /** Raw yt-dlp metadata reused so the download skips a second extraction. */
-  infoJson?: string;
-  /** Extra line shown in the format prompt (e.g. "matched from YouTube"). */
-  note?: string;
   createdAt: number;
 }
 

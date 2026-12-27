@@ -6,9 +6,7 @@ import {
   formatSearchList,
   formatTime,
   isPlayUrl,
-  parseSearchEntries,
   PlaySessionStore,
-  SEARCH_COUNT,
   type PlaySession,
 } from "../src/lib/play.js";
 
@@ -48,56 +46,6 @@ describe("formatTime", () => {
     assert.equal(formatTime(undefined), undefined);
     assert.equal(formatTime(Number.NaN), undefined);
     assert.equal(formatTime(-5), undefined);
-  });
-});
-
-describe("parseSearchEntries", () => {
-  const raw = {
-    entries: [
-      { id: "v1", title: "First", duration: 125, uploader: "Chan", url: "https://x/1", thumbnail: "https://img.test/v1.jpg" },
-      { id: "v2", title: "Second", duration: 3000, webpage_url: "https://x/2" },
-      { id: "v3", title: "Third" },
-      { id: "v4" },
-      { title: "No id and no url" },
-    ],
-  };
-
-  it("normalizes entries into indexed results", () => {
-    const results = parseSearchEntries(raw);
-    assert.equal(results.length, 4);
-
-    assert.equal(results[0]?.index, 1);
-    assert.equal(results[0]?.id, "v1");
-    assert.equal(results[0]?.title, "First");
-    assert.equal(results[0]?.url, "https://x/1");
-    assert.equal(results[0]?.thumbnail, "https://img.test/v1.jpg");
-
-    assert.equal(results[1]?.index, 2);
-    assert.equal(results[1]?.url, "https://x/2");
-
-    assert.equal(results[2]?.index, 3);
-    assert.equal(results[2]?.url, "https://www.youtube.com/watch?v=v3");
-    assert.equal(results[2]?.thumbnail, "https://i.ytimg.com/vi/v3/hqdefault.jpg");
-
-    // A bare id with no title falls back to the id as the title.
-    assert.equal(results[3]?.index, 4);
-    assert.equal(results[3]?.title, "v4");
-    assert.equal(results[3]?.url, "https://www.youtube.com/watch?v=v4");
-  });
-
-  it("caps results at the requested count", () => {
-    const many = {
-      entries: Array.from({ length: SEARCH_COUNT + 5 }, (_, i) => ({ id: `v${i}`, title: `T${i}` })),
-    };
-    const results = parseSearchEntries(many, SEARCH_COUNT);
-    assert.equal(results.length, SEARCH_COUNT);
-    assert.equal(results[9]?.index, 10);
-  });
-
-  it("returns [] for malformed input", () => {
-    assert.deepEqual(parseSearchEntries(null), []);
-    assert.deepEqual(parseSearchEntries({}), []);
-    assert.deepEqual(parseSearchEntries({ entries: "nope" }), []);
   });
 });
 
@@ -146,6 +94,7 @@ describe("formatSearchList", () => {
       { index: 1, id: "v1", title: "A & B <clip>", url: "https://x/1", duration: 65 },
       { index: 2, id: "v2", title: "Second", url: "https://x/2" },
     ]);
+    assert.ok(text.includes("Hasil YouTube Music"));
     assert.ok(text.includes("1. A &amp; B &lt;clip&gt; <i>(1:05)</i>"));
     assert.ok(text.includes("2. Second"));
   });

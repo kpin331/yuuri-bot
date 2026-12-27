@@ -83,7 +83,7 @@ Anggota dapat mendaftar dengan `.daftar`. Bot menanyakan gender (`1. Pria`, `2. 
 | `burik` | Mengompres foto menjadi JPEG 176 px atau video menjadi 3GP 176x144 8 fps dengan bitrate rendah. |
 | `swg` | Mengirim foto atau video ke status WhatsApp bot, menyebut grup ini, dan hanya membagikannya ke anggota grup. |
 | `brat` | Membuat gambar atau animasi brat: teks hitam di latar putih, rata kiri-kanan. |
-| `play` | Mencari lagu atau video di YouTube dan mengirim hasilnya sebagai audio atau video. |
+| `play` | Mencari lagu di YouTube Music dan mengirim audio lagu yang dipilih. Tautan lagu yang didukung langsung diunduh audionya. |
 | `dl` | Mendeteksi platform dari tautan dan mengunduh medianya. |
 | `ig`, `x`, `fb`, `tt` | Mengunduh media dari Instagram, X, Facebook, dan TikTok sesuai nama command. |
 | `pin` | Mencari hingga empat gambar Pinterest dari kata kunci atau tautan, lalu menyaring hasil AI. |

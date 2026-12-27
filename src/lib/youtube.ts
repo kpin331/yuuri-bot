@@ -6,12 +6,8 @@ import { exceedsUploadLimit, MAX_UPLOAD_BYTES } from "./media.js";
 import {
   DOWNLOAD_TIMEOUT_MS,
   extractPlayMeta,
-  parseSearchEntries,
   PROBE_TIMEOUT_MS,
-  SEARCH_COUNT,
-  SEARCH_TIMEOUT_MS,
   type PlayMeta,
-  type SearchResult,
 } from "./play.js";
 import { impersonateArgs, TOOLS, ytDlpCookieArgs } from "./tools.js";
 import {
@@ -123,29 +119,6 @@ async function runYtDlp(
 
   const path = await findOutput(dir);
   return path ? { path } : null;
-}
-
-// Runs a YouTube search through yt-dlp and parses the flat playlist into results.
-export async function searchYouTube(query: string): Promise<SearchResult[]> {
-  try {
-    const { code, stdout } = await exec(
-      TOOLS.ytDlp,
-      [
-        "--no-warnings",
-        "--no-progress",
-        ...impersonateArgs(),
-        ...ytDlpCookieArgs(),
-        "--dump-single-json",
-        "--flat-playlist",
-        `ytsearch${SEARCH_COUNT}:${query}`,
-      ],
-      { timeoutMs: SEARCH_TIMEOUT_MS },
-    );
-    if (code !== 0) return [];
-    return parseSearchEntries(JSON.parse(stdout), SEARCH_COUNT);
-  } catch {
-    return [];
-  }
 }
 
 // Reads metadata for a single media URL without downloading it. The raw JSON is
