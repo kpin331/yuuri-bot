@@ -136,6 +136,13 @@ export function initDatabase(path: string = getDbPath()): void {
       updated_at      INTEGER NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS wa_achievements (
+      user_id        TEXT NOT NULL,
+      achievement_id TEXT NOT NULL,
+      earned_at      INTEGER NOT NULL,
+      PRIMARY KEY (user_id, achievement_id)
+    );
+
     CREATE TABLE IF NOT EXISTS wa_groups (
       group_id   TEXT PRIMARY KEY,
       first_seen INTEGER NOT NULL,

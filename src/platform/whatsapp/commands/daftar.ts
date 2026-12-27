@@ -6,7 +6,7 @@ import {
   upsertWaRegistration,
   type WaRegistration,
 } from "../../../lib/db.js";
-import { isLidJid, jidDigits } from "../identity.js";
+import { mentionFor } from "../mentions.js";
 import { replyTo, sendText } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
@@ -89,18 +89,6 @@ function registrationSummary(registration: WaRegistration): string {
     `umur: ${registration.age}`,
     `gender: ${registration.gender}`,
   ].join("\n");
-}
-
-function mentionFor(message: IncomingMessage): { token: string; jid: string } {
-  const digits = jidDigits(message.senderJid) ?? message.phone ?? jidDigits(message.userId);
-  const token = digits ?? message.userId.replace(/^lid:/, "");
-  if (isLidJid(message.senderJid) && digits) {
-    return { token, jid: `${digits}@lid` };
-  }
-  if (digits) {
-    return { token, jid: `${digits}@s.whatsapp.net` };
-  }
-  return { token, jid: message.senderJid };
 }
 
 async function completeRegistration(message: IncomingMessage, session: DaftarSession): Promise<void> {
