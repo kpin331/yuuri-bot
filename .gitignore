@@ -10,3 +10,4 @@ secrets/
 .env
 
 *.log
+HANDOFF.md
