@@ -4,17 +4,16 @@ import type { IncomingMessage } from "./types.js";
 const PHOTO_TIMEOUT_MS = 8000;
 const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
 
-export async function fetchProfilePhoto(
-  message: IncomingMessage,
+export async function fetchProfilePhotoForJids(
+  sock: IncomingMessage["sock"],
+  jids: Array<string | null | undefined>,
   context = "profil",
 ): Promise<Buffer | null> {
-  if (typeof message.sock.profilePictureUrl !== "function") return null;
-  const ids = [message.senderJid, message.senderAlt].filter(
-    (jid): jid is string => typeof jid === "string" && jid.length > 0,
-  );
+  if (typeof sock.profilePictureUrl !== "function") return null;
+  const ids = [...new Set(jids.filter((jid): jid is string => typeof jid === "string" && jid.length > 0))];
   for (const jid of ids) {
     try {
-      const url = await message.sock.profilePictureUrl(jid, "image");
+      const url = await sock.profilePictureUrl(jid, "image");
       if (!url) continue;
       const response = await fetch(url, { signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS) });
       if (!response.ok) continue;
@@ -25,4 +24,15 @@ export async function fetchProfilePhoto(
     }
   }
   return null;
+}
+
+export async function fetchProfilePhoto(
+  message: IncomingMessage,
+  context = "profil",
+): Promise<Buffer | null> {
+  return fetchProfilePhotoForJids(
+    message.sock,
+    [message.senderJid, message.senderAlt],
+    context,
+  );
 }

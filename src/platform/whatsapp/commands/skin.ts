@@ -1,7 +1,6 @@
-import { getQuota, type Role } from "../../../core/access.js";
 import { getCommandPrefix } from "../../../lib/config.js";
 import { changeBalance, getWallet, isBalanceFrozen } from "../../../lib/casino-storage.js";
-import { grantWaSkin, getWaStats, ownsWaSkin, setEquippedSkinId } from "../../../lib/db.js";
+import { grantWaSkin, ownsWaSkin, setEquippedSkinId } from "../../../lib/db.js";
 import {
   equippedSkinFor,
   findSkin,
@@ -9,23 +8,19 @@ import {
   SKINS,
   type SkinDef,
 } from "../../../lib/skins.js";
+import { resolvePhone } from "../identity.js";
 import { renderProfileCard } from "../profile-card.js";
-import { fetchProfilePhoto } from "../profile-photo.js";
+import { fetchProfilePhotoForJids } from "../profile-photo.js";
 import { replyTo, sendImage, sendText } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
-function roleName(role: string): string {
-  return role === "owner" ? "pemilik" : role === "admin" ? "admin" : "anggota";
+function botName(sock: IncomingMessage["sock"]): string {
+  return sock.user?.name?.trim() || sock.user?.notify?.trim() || "YuuriBot";
 }
 
-function identityOf(message: IncomingMessage): string {
-  return message.phone ? `+${message.phone}` : "tersembunyi (LID)";
-}
-
-function quotaText(message: IncomingMessage, role: Role): string {
-  const quota = getQuota("whatsapp", message.userId, role, message.name);
-  if (quota.unlimited) return "Tidak terbatas";
-  return `Sisa ${quota.quotaLeft} / ${quota.total}`;
+function botIdentity(sock: IncomingMessage["sock"]): string {
+  const phone = resolvePhone(sock.user?.id, sock.user?.phoneNumber ?? sock.user?.lid);
+  return phone ? `+${phone}` : "tersembunyi (LID)";
 }
 
 function statusLabel(skin: SkinDef, userId: string): string {
@@ -46,26 +41,19 @@ function skinListText(userId: string, p: string): string {
   return lines.join("\n");
 }
 
-async function showPreview(message: IncomingMessage, role: Role, skin: SkinDef): Promise<void> {
-  const quota = quotaText(message, role);
-  const raw = getWaStats(message.userId);
-  const stats = raw
-    ? {
-        messages: raw.messages,
-        activeDays: raw.activeDays,
-        commandCount: raw.commandCount,
-        topCommand: raw.topCommand,
-        firstSeen: new Date(raw.firstSeen).toISOString().slice(0, 10),
-        lastSeen: new Date(raw.lastSeen).toISOString().slice(0, 10),
-      }
-    : null;
-  const photo = await fetchProfilePhoto(message, "pratinjau skin");
+async function showPreview(message: IncomingMessage, skin: SkinDef): Promise<void> {
+  const sock = message.sock;
+  const photo = await fetchProfilePhotoForJids(
+    sock,
+    [sock.user?.id, sock.user?.phoneNumber, sock.user?.lid],
+    "pratinjau skin",
+  );
   const card = await renderProfileCard({
-    name: message.name,
-    identity: identityOf(message),
-    role: roleName(role),
-    quota,
-    stats,
+    name: botName(sock),
+    identity: botIdentity(sock),
+    role: "Bot",
+    quota: "Tidak terbatas",
+    stats: null,
     photo,
     skin: skin.id,
   });
@@ -119,7 +107,7 @@ export const shopCommand: WaCommand = {
 export const skinCommand: WaCommand = {
   name: "skin",
   free: true,
-  run: async ({ message, args, role }) => {
+  run: async ({ message, args }) => {
     const p = getCommandPrefix();
     const reply = replyTo(message);
     const parts = args.trim().split(/\s+/).filter(Boolean);
@@ -144,7 +132,7 @@ export const skinCommand: WaCommand = {
         await sendText(reply, `Skin tidak ditemukan. Lihat daftar dengan ${p}skin.`);
         return;
       }
-      await showPreview(message, role, skin);
+      await showPreview(message, skin);
       return;
     }
     if (action === "set") {

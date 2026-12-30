@@ -22,6 +22,12 @@ function createMessage(
 ): IncomingMessage {
   return {
     sock: {
+      user: {
+        id: "628999:2@s.whatsapp.net",
+        name: "YuuriBot",
+        phoneNumber: "628999:2@s.whatsapp.net",
+        lid: "555:2@lid",
+      },
       sendMessage: async (_jid: string, content: SentContent) => {
         sent.push(content);
         return { key: { id: `bot-${sent.length}` } };
@@ -97,15 +103,14 @@ describe("WhatsApp skin shop and commands", () => {
     assert.match(sent.at(-1)?.text ?? "", /default dark/i);
   });
 
-  it("downloads the profile photo for a skin preview", async () => {
+  it("downloads the bot profile photo for a skin preview", async () => {
     const sent: SentContent[] = [];
-    let lookups = 0;
+    const lookedUp: string[] = [];
     let downloads = 0;
     const message = createMessage(sent, "628222", {
       profilePictureUrl: async (jid: string) => {
-        assert.equal(jid, "628222@s.whatsapp.net");
-        lookups += 1;
-        return "https://example.test/avatar.png";
+        lookedUp.push(jid);
+        return "https://example.test/bot.png";
       },
     });
     const photo = await sharp({
@@ -118,11 +123,65 @@ describe("WhatsApp skin shop and commands", () => {
 
     await skinCommand.run({ message, args: "look terminal", role: "member" });
 
-    assert.equal(lookups, 1);
+    assert.deepEqual(lookedUp, ["628999:2@s.whatsapp.net"]);
     assert.equal(downloads, 1);
     assert.equal(sent.length, 1);
     assert.ok(Buffer.isBuffer(sent[0]?.image));
     assert.equal(sent[0]?.caption, "Pratinjau skin terminal");
+  });
+
+  it("falls back to the bot LID photo instead of the sender photo", async () => {
+    const sent: SentContent[] = [];
+    const lookedUp: string[] = [];
+    const message = createMessage(sent, "628222", {
+      profilePictureUrl: async (jid: string) => {
+        lookedUp.push(jid);
+        return jid === "555:2@lid" ? "https://example.test/bot-lid.png" : undefined;
+      },
+    });
+    const photo = await sharp({
+      create: { width: 64, height: 64, channels: 3, background: "#3A6B8C" },
+    }).png().toBuffer();
+    globalThis.fetch = (async () => new Response(photo, { status: 200 })) as typeof fetch;
+
+    await skinCommand.run({ message, args: "look tokyo", role: "member" });
+
+    assert.deepEqual(lookedUp, ["628999:2@s.whatsapp.net", "555:2@lid"]);
+    assert.ok(Buffer.isBuffer(sent[0]?.image));
+  });
+
+  it("renders the bot profile regardless of the requesting user", async () => {
+    const photo = await sharp({
+      create: { width: 64, height: 64, channels: 3, background: "#3A6B8C" },
+    }).png().toBuffer();
+    globalThis.fetch = (async () => new Response(photo, { status: 200 })) as typeof fetch;
+    const profilePictureUrl = async () => "https://example.test/bot.png";
+
+    const firstSent: SentContent[] = [];
+    const first = createMessage(firstSent, "628222", { profilePictureUrl });
+    const secondSent: SentContent[] = [];
+    const second = createMessage(secondSent, "628333", { profilePictureUrl });
+    second.name = "Orang Lain";
+    second.phone = "628333";
+    second.senderJid = "628333@s.whatsapp.net";
+    second.senderAlt = "777@lid";
+
+    await skinCommand.run({ message: first, args: "look terminal", role: "member" });
+    await skinCommand.run({ message: second, args: "look terminal", role: "member" });
+    assert.deepEqual(firstSent[0]?.image, secondSent[0]?.image);
+
+    const otherBotSent: SentContent[] = [];
+    const otherBot = createMessage(otherBotSent, "628222", {
+      profilePictureUrl,
+      user: {
+        id: "628999:2@s.whatsapp.net",
+        name: "Bot Lain",
+        phoneNumber: "628999:2@s.whatsapp.net",
+        lid: "555:2@lid",
+      },
+    });
+    await skinCommand.run({ message: otherBot, args: "look terminal", role: "member" });
+    assert.notDeepEqual(otherBotSent[0]?.image, firstSent[0]?.image);
   });
 
   it("finds skins by name and alias", () => {
