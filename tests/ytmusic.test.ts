@@ -16,6 +16,7 @@ describe("mapYtMusicSongs", () => {
         name: "Lagu A",
         artist: { name: "Artis A" },
         artists: [{ name: "Artis B" }],
+        album: { name: "Album A" },
         duration: 65.9,
         thumbnails: [
           { url: "https://img.test/small.jpg", width: 120, height: 120 },
@@ -42,6 +43,7 @@ describe("mapYtMusicSongs", () => {
         url: "https://www.youtube.com/watch?v=abc123",
         duration: 65,
         uploader: "Artis A",
+        album: "Album A",
         thumbnail: "https://img.test/big.jpg",
       },
       {

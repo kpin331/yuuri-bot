@@ -2,7 +2,8 @@ import { logCommandError } from "../../../lib/command-error.js";
 import { readFile } from "node:fs/promises";
 import { getCommandPrefix, getMaxDurationMinutes } from "../../../lib/config.js";
 import { exceedsUploadLimit, uploadLimitError } from "../../../lib/media.js";
-import { formatSearchList, type PlayMeta, type SearchResult } from "../../../lib/play.js";
+import { buildPlayCaption, formatSearchList, type PlayMeta, type SearchResult } from "../../../lib/play.js";
+import { fetchPlayThumbnail } from "../../../lib/play-thumbnail.js";
 import { DURATION_LIMIT_MESSAGE, durationLimitError, parsePlayLink, resolvePlayInput } from "../../../lib/playlink.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
@@ -12,7 +13,7 @@ import {
   YTMUSIC_EMPTY_MESSAGE,
   YTMUSIC_SEARCH_FAILED_MESSAGE,
 } from "../../../lib/ytmusic.js";
-import { isMediaSendTimeout, replyTo, sendAudio, sendText, withProcessingReaction } from "../reply.js";
+import { isMediaSendTimeout, replyTo, sendAudio, sendImage, sendText, withProcessingReaction } from "../reply.js";
 import { WaPlaySessionStore } from "../session.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
@@ -21,14 +22,33 @@ export const playStore = new WaPlaySessionStore();
 export interface PlayDeliveryDeps {
   probe: typeof probeInfo;
   download: typeof downloadAudio;
+  thumbnail?: typeof fetchPlayThumbnail;
 }
 
 export interface PlayCommandDeps extends PlayDeliveryDeps {
   searchMusic: (query: string) => Promise<SearchResult[]>;
 }
 
-const DEFAULT_DEPS: PlayDeliveryDeps = { probe: probeInfo, download: downloadAudio };
+const DEFAULT_DEPS: PlayDeliveryDeps = { probe: probeInfo, download: downloadAudio, thumbnail: fetchPlayThumbnail };
 const DEFAULT_COMMAND_DEPS: PlayCommandDeps = { ...DEFAULT_DEPS, searchMusic: searchYouTubeMusic };
+
+async function sendTrackInfo(message: IncomingMessage, meta: PlayMeta, deps: PlayDeliveryDeps): Promise<void> {
+  const reply = replyTo(message);
+  const caption = htmlToWhatsApp(buildPlayCaption(meta, "audio"));
+  if (meta.thumbnail) {
+    const loadThumbnail = deps.thumbnail ?? fetchPlayThumbnail;
+    const thumbnail = await loadThumbnail(meta.thumbnail);
+    if (thumbnail) {
+      try {
+        await sendImage(reply, thumbnail.data, caption, thumbnail.fileName);
+        return;
+      } catch (error) {
+        logCommandError("whatsapp .play cover", error);
+      }
+    }
+  }
+  await sendText(reply, caption);
+}
 
 async function downloadAndSendAudio(
   message: IncomingMessage,
@@ -36,6 +56,7 @@ async function downloadAndSendAudio(
   deps: PlayDeliveryDeps = DEFAULT_DEPS,
 ): Promise<boolean> {
   const reply = replyTo(message);
+  await sendTrackInfo(message, target.meta, deps);
   await sendText(reply, "Sedang mengunduh audio…");
   const dir = await makeTempDir("wa-play");
   try {
@@ -193,6 +214,7 @@ export async function maybeHandlePlayReply(
       id: selected.id,
       title: selected.title,
       uploader: selected.uploader,
+      ...(selected.album ? { album: selected.album } : {}),
       duration: selected.duration,
       webpageUrl: selected.url,
       thumbnail: selected.thumbnail,
@@ -203,7 +225,12 @@ export async function maybeHandlePlayReply(
       const probed = await deps.probe(selected.url);
       if (probed) {
         infoJson = probed.infoJson;
-        meta = { ...probed.meta, thumbnail: probed.meta.thumbnail ?? selected.thumbnail };
+        const album = probed.meta.album ?? selected.album;
+        meta = {
+          ...probed.meta,
+          thumbnail: probed.meta.thumbnail ?? selected.thumbnail,
+          ...(album ? { album } : {}),
+        };
       }
     }
 

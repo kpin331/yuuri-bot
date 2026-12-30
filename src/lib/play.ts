@@ -14,6 +14,7 @@ export interface SearchResult {
   url: string;
   duration?: number;
   uploader?: string;
+  album?: string;
   thumbnail?: string;
 }
 
@@ -21,6 +22,7 @@ export interface PlayMeta {
   id?: string;
   title: string;
   uploader?: string;
+  album?: string;
   duration?: number;
   webpageUrl?: string;
   thumbnail?: string;
@@ -105,6 +107,7 @@ export function extractPlayMeta(raw: unknown): PlayMeta | null {
         ? data.original_url
         : undefined;
   const thumbnail = entryThumbnail(data, typeof data.id === "string" ? data.id : undefined, webpageUrl ?? "");
+  const album = typeof data.album === "string" ? data.album.trim() : "";
 
   return {
     id: typeof data.id === "string" ? data.id : undefined,
@@ -117,6 +120,7 @@ export function extractPlayMeta(raw: unknown): PlayMeta | null {
           : undefined,
     duration: typeof data.duration === "number" ? data.duration : undefined,
     webpageUrl,
+    ...(album ? { album } : {}),
     ...(thumbnail ? { thumbnail } : {}),
     isLive: data.is_live === true,
   };
@@ -125,8 +129,12 @@ export function extractPlayMeta(raw: unknown): PlayMeta | null {
 export function formatSearchList(results: SearchResult[]): string {
   const lines = results.map((result) => {
     const time = formatTime(result.duration);
+    const artist = result.uploader?.trim();
+    const label = artist
+      ? `${escapeHtml(truncate(result.title, 64))} - ${escapeHtml(truncate(artist, 32))}`
+      : escapeHtml(truncate(result.title, 64));
     const suffix = time ? ` <i>(${time})</i>` : "";
-    return `${result.index}. ${escapeHtml(truncate(result.title, 64))}${suffix}`;
+    return `${result.index}. ${label}${suffix}`;
   });
   return ["🔎 <b>Hasil YouTube Music</b>", ...lines].join("\n");
 }
@@ -137,6 +145,7 @@ export function buildPlayCaption(meta: PlayMeta, kind: PlayKind): string {
   if (meta.uploader) lines.push(`👤 ${escapeHtml(meta.uploader)}`);
   const time = formatTime(meta.duration);
   if (time) lines.push(`⏱ ${time}`);
+  if (meta.album) lines.push(`💿 ${escapeHtml(meta.album)}`);
   if (meta.webpageUrl) lines.push("", `🔗 <a href="${escapeHtml(meta.webpageUrl)}">Sumber</a>`);
   return lines.join("\n");
 }

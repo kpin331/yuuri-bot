@@ -12,6 +12,7 @@ export interface YtMusicSong {
   name: string;
   artist?: { name?: string | null } | null;
   artists?: Array<{ name?: string | null }> | null;
+  album?: { name?: string | null } | null;
   duration?: number | null;
   thumbnails?: Array<{ url?: string | null; width?: number | null; height?: number | null }> | null;
 }
@@ -81,6 +82,7 @@ export function mapYtMusicSongs(songs: YtMusicSong[], count: number = SEARCH_COU
         ? Math.floor(song.duration)
         : undefined;
     const uploader = artistOf(song);
+    const album = typeof song.album?.name === "string" ? song.album.name.trim() : "";
     const thumbnail = thumbnailOf(song);
     results.push({
       index: results.length + 1,
@@ -89,6 +91,7 @@ export function mapYtMusicSongs(songs: YtMusicSong[], count: number = SEARCH_COU
       url: youtubeWatchUrl(videoId),
       ...(duration !== undefined ? { duration } : {}),
       ...(uploader ? { uploader } : {}),
+      ...(album ? { album } : {}),
       ...(thumbnail ? { thumbnail } : {}),
     });
     if (results.length >= count) break;

@@ -55,6 +55,7 @@ describe("extractPlayMeta", () => {
       id: "abc",
       title: "My Video",
       uploader: "Chan",
+      album: "Album A",
       duration: 42,
       webpage_url: "https://x/abc",
     });
@@ -62,6 +63,7 @@ describe("extractPlayMeta", () => {
       id: "abc",
       title: "My Video",
       uploader: "Chan",
+      album: "Album A",
       duration: 42,
       webpageUrl: "https://x/abc",
       isLive: false,
@@ -91,11 +93,11 @@ describe("extractPlayMeta", () => {
 describe("formatSearchList", () => {
   it("numbers results and includes durations, escaping HTML", () => {
     const text = formatSearchList([
-      { index: 1, id: "v1", title: "A & B <clip>", url: "https://x/1", duration: 65 },
+      { index: 1, id: "v1", title: "A & B <clip>", url: "https://x/1", duration: 65, uploader: "Artis & Co" },
       { index: 2, id: "v2", title: "Second", url: "https://x/2" },
     ]);
     assert.ok(text.includes("Hasil YouTube Music"));
-    assert.ok(text.includes("1. A &amp; B &lt;clip&gt; <i>(1:05)</i>"));
+    assert.ok(text.includes("1. A &amp; B &lt;clip&gt; - Artis &amp; Co <i>(1:05)</i>"));
     assert.ok(text.includes("2. Second"));
   });
 });
@@ -103,13 +105,14 @@ describe("formatSearchList", () => {
 describe("buildPlayCaption", () => {
   it("builds an audio caption", () => {
     const caption = buildPlayCaption(
-      { title: "Song & Dance", uploader: "Chan", duration: 200, webpageUrl: "https://x/s" },
+      { title: "Song & Dance", uploader: "Chan", album: "Album X", duration: 200, webpageUrl: "https://x/s" },
       "audio",
     );
     assert.ok(caption.includes("🎵"));
     assert.ok(caption.includes("Song &amp; Dance"));
     assert.ok(caption.includes("Chan"));
     assert.ok(caption.includes("3:20"));
+    assert.ok(caption.includes("💿 Album X"));
     assert.ok(caption.includes('href="https://x/s"'));
   });
 

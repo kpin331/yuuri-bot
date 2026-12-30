@@ -14,6 +14,8 @@ import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
 
 interface SentContent {
   text?: string;
+  image?: Buffer;
+  caption?: string;
   audio?: Buffer;
   mimetype?: string;
   seconds?: number;
@@ -176,6 +178,7 @@ describe("WhatsApp .play selection", () => {
         seenInfoJson = options?.infoJson;
         return { path: file };
       },
+      thumbnail: async () => null,
     });
 
     assert.equal(handled, true);
@@ -183,8 +186,47 @@ describe("WhatsApp .play selection", () => {
     assert.equal(seenInfoJson, '{"id":"clip"}');
     assert.ok(textMessages(sent).includes("Sedang mengambil info media…"));
     assert.ok(textMessages(sent).includes("Sedang mengunduh audio…"));
+    assert.ok(textMessages(sent).some((text) => text.includes("Probed song") && text.includes("Uploader")));
     assert.equal(sent.find((item) => item.content.audio)?.content.seconds, 75);
     assert.equal(playStore.get("chat-1@s.whatsapp.net", "62811"), undefined);
+  });
+
+  it("sends the cover with track info before the audio file", async () => {
+    const file = await audioFixture();
+    sessionWith({
+      index: 1,
+      id: "clip",
+      title: "Short clip",
+      url: "https://example.invalid/clip",
+      duration: 60,
+      uploader: "Artis",
+      album: "Album",
+      thumbnail: "https://img.test/clip.jpg",
+    });
+    const sent: Sent[] = [];
+    let thumbnailUrl = "";
+
+    const handled = await maybeHandlePlayReply(makeMessage("1", sent), {
+      probe: async () => null,
+      download: async () => ({ path: file }),
+      thumbnail: async (url) => {
+        thumbnailUrl = url;
+        return { data: Buffer.from("cover-bytes"), fileName: "thumbnail.jpg" };
+      },
+    });
+
+    assert.equal(handled, true);
+    assert.equal(thumbnailUrl, "https://img.test/clip.jpg");
+    const imageIndex = sent.findIndex((item) => item.content.image);
+    const statusIndex = sent.findIndex((item) => item.content.text === "Sedang mengunduh audio…");
+    const audioIndex = sent.findIndex((item) => item.content.audio);
+    assert.ok(imageIndex >= 0 && statusIndex > imageIndex && audioIndex > statusIndex);
+    assert.deepEqual(sent[imageIndex]?.content.image, Buffer.from("cover-bytes"));
+    const caption = sent[imageIndex]?.content.caption ?? "";
+    assert.ok(caption.includes("Short clip"));
+    assert.ok(caption.includes("Artis"));
+    assert.ok(caption.includes("1:00"));
+    assert.ok(caption.includes("Album"));
   });
 
   it("rejects a probed duration above the limit without downloading", async () => {
@@ -261,6 +303,7 @@ describe("WhatsApp .play search and links", () => {
       index: 1,
       id: "yt1",
       title: "Lagu A",
+      uploader: "Artis A",
       url: "https://www.youtube.com/watch?v=yt1",
       duration: 65,
     },
@@ -291,7 +334,7 @@ describe("WhatsApp .play search and links", () => {
     const list = texts.find((text) => text.includes("Hasil YouTube Music"));
     assert.ok(list);
     assert.ok(list?.includes("*Hasil YouTube Music*"));
-    assert.ok(list?.includes("1. Lagu A _(1:05)_"));
+    assert.ok(list?.includes("1. Lagu A - Artis A _(1:05)_"));
     assert.ok(list?.includes("2. Lagu B"));
     assert.deepEqual(playStore.get("chat-1@s.whatsapp.net", "62811")?.results, results);
   });
