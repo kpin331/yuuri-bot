@@ -439,7 +439,7 @@ function renderSkin(data: RpgCardData): string {
 
 export async function renderRpgCard(data: RpgCardData): Promise<Buffer> {
   const design = data.design ?? getGreetingCardDesign();
-  const svg = data.skin && data.skin !== DEFAULT_SKIN_ID
+  const svg = data.skin
     ? renderSkin(data)
     : design === 2 ? renderLampion(data) : design === 3 ? renderSorak(data) : renderUndangan(data);
   return sharp(Buffer.from(svg)).jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer();

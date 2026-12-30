@@ -1,5 +1,5 @@
 import { getCommandPrefix } from "../../../lib/config.js";
-import { forgetWaUser, isDatabaseReady, resetAllData, resetAllMoney } from "../../../lib/db.js";
+import { forgetWaUser, isDatabaseReady, resetAllData, resetAllMoney, resolveWaUserId } from "../../../lib/db.js";
 import { canonicalUserId } from "../identity.js";
 import { replyTo, sendText } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
@@ -23,6 +23,16 @@ function requireConfirm(args: string, p: string, name: string): string | null {
   const { confirmed } = parseConfirm(args);
   if (confirmed) return null;
   return `Perintah ini menghapus data permanen. Tambahkan kata confirm di akhir: ${p}${name} confirm`;
+}
+
+function parseTarget(token: string): string | null {
+  const cleaned = token.trim().replace(/^@/, "");
+  if (!cleaned) return null;
+  if (/^lid:\d+$/i.test(cleaned)) return cleaned.toLowerCase();
+  const lidJid = /^(\d+)(?::\d+)?@lid$/i.exec(cleaned);
+  if (lidJid?.[1]) return `lid:${lidJid[1]}`;
+  const digits = cleaned.replace(/\D/g, "");
+  return digits.length > 0 ? digits : null;
 }
 
 export const resetAllCommand: WaCommand = {
@@ -87,18 +97,12 @@ export const forgetUserCommand: WaCommand = {
       return;
     }
     const token = rest.trim();
-    let target: string | null = null;
-    if (token) {
-      const digits = token.replace(/^@/, "").replace(/\D/g, "");
-      if (digits.length > 0) target = digits;
-      else if (token.startsWith("lid:")) target = token;
-    } else {
-      target = quotedSenderId(message);
-    }
-    if (!target) {
+    const parsedTarget = token ? parseTarget(token) : quotedSenderId(message);
+    if (!parsedTarget) {
       await sendText(reply, "Balas pesan pengguna atau masukkan nomor, contoh: 6281234567890.");
       return;
     }
+    const target = resolveWaUserId(parsedTarget);
     forgetWaUser(target);
     await sendText(reply, `Semua data user ${target} sudah dihapus.`);
   },

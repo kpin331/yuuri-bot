@@ -1051,7 +1051,8 @@ export function resetAllMoney(): void {
   if (!db) throw new Error("Penyimpanan belum siap.");
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.exec("UPDATE casino_wallets SET balance = 0, points = 0, bank_balance = 0, updated_at = " + Date.now());
+    db.prepare("UPDATE casino_wallets SET balance = 0, points = 0, bank_balance = 0, balance_frozen = 0, updated_at = ?")
+      .run(Date.now());
     db.exec("DELETE FROM casino_blackjack");
     db.exec("DELETE FROM casino_loans");
     db.exec("DELETE FROM user_investments");
@@ -1064,11 +1065,45 @@ export function resetAllMoney(): void {
 
 export function forgetWaUser(userId: string): void {
   if (!db) throw new Error("Penyimpanan belum siap.");
+  const database = db;
+  const identities = new Set<string>([resolveWaUserId(userId)]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const identity of [...identities]) {
+      const parent = database
+        .prepare("SELECT user_id FROM wa_user_aliases WHERE alias_id = ?")
+        .get(identity);
+      const parentId = typeof parent?.user_id === "string" ? parent.user_id : null;
+      if (parentId && !identities.has(parentId)) {
+        identities.add(parentId);
+        changed = true;
+      }
+      const children = database
+        .prepare("SELECT alias_id FROM wa_user_aliases WHERE user_id = ?")
+        .all(identity);
+      for (const child of children) {
+        const aliasId = String(child.alias_id);
+        if (!identities.has(aliasId)) {
+          identities.add(aliasId);
+          changed = true;
+        }
+      }
+    }
+  }
+  const ids = [...identities];
   db.exec("BEGIN IMMEDIATE");
   try {
-    for (const table of USER_ID_TABLES) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
-    db.prepare("DELETE FROM wa_contact_names WHERE identity = ?").run(userId);
-    db.prepare("DELETE FROM wa_user_aliases WHERE alias_id = ?").run(userId);
+    for (const table of USER_ID_TABLES) {
+      const statement = db.prepare(`DELETE FROM ${table} WHERE user_id = ?`);
+      for (const id of ids) statement.run(id);
+    }
+    const deleteContact = db.prepare("DELETE FROM wa_contact_names WHERE identity = ?");
+    const deleteAlias = db.prepare("DELETE FROM wa_user_aliases WHERE alias_id = ?");
+    for (const id of ids) {
+      deleteContact.run(id);
+      deleteAlias.run(id);
+    }
     db.exec("COMMIT");
   } catch (error) {
     db.exec("ROLLBACK");

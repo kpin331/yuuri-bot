@@ -78,4 +78,13 @@ describe("RPG card renderer", () => {
     const c = createCharacter("rogue");
     await assertJpegCard(await renderRpgCard({ name: "Bima", prefix: ".", snapshot: snapshotRpg(c) }));
   });
+
+  it("routes the default skin through the skin renderer", async () => {
+    const c = createCharacter("warrior");
+    const snapshot = snapshotRpg(c);
+    const skinCard = await renderRpgCard({ name: "Bima", prefix: ".", snapshot, skin: "default" });
+    const classic = await renderRpgCard({ name: "Bima", prefix: ".", snapshot });
+    await assertJpegCard(skinCard);
+    assert.notDeepEqual(skinCard, classic);
+  });
 });

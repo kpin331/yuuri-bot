@@ -102,6 +102,14 @@ describe("WhatsApp .me survival card", () => {
     await assertJpegCard(await renderMeCard({ name: "Nama yang sangat panjang sekali 🚀", stats: full }));
   });
 
+  it("routes the default skin through the skin theme", async () => {
+    const stats: SurvivalStats = { hunger: 70, thirst: 80, blood: 90, sanity: 60, addiction: 45 };
+    const skinCard = await renderMeCard({ name: "Tester", stats, skin: "default" });
+    const plain = await renderMeCard({ name: "Tester", stats });
+    await assertJpegCard(skinCard);
+    assert.notDeepEqual(skinCard, plain);
+  });
+
   it("registers the commands, menu entries, and help text", () => {
     assert.equal(findCommand("me"), meCommand);
     for (const name of ["makan", "minum", "istirahat"]) {

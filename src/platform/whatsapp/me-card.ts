@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import type { SurvivalStats } from "../../lib/survival.js";
-import { DEFAULT_SKIN_ID, getSkin, type SkinTheme } from "../../lib/skins.js";
+import { getSkin, type SkinTheme } from "../../lib/skins.js";
 import { CARD_HEIGHT, CARD_WIDTH, cleanName, drawText, loadFont, svgDocument, type FontKey } from "./card.js";
 
 export interface MeCardData {
@@ -42,8 +42,8 @@ const PLAIN_FONTS: Record<string, FontKey> = {
 };
 
 export async function renderMeCard(data: MeCardData): Promise<Buffer> {
-  const useSkin = Boolean(data.skin && data.skin !== DEFAULT_SKIN_ID);
-  const skin = useSkin ? getSkin(data.skin as string) : null;
+  const skin = data.skin ? getSkin(data.skin) : null;
+  const useSkin = Boolean(skin);
   const theme = skin?.theme ?? PLAIN_THEME;
   const fontKeys: Record<string, FontKey> = skin ? { ...skin.fonts } : PLAIN_FONTS;
   const nameFont = loadFont(fontKeys.name!);

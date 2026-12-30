@@ -15,10 +15,12 @@ function command(name: string, game: CasinoGame): WaCommand {
     validate: (args, userId) => validateCasino(game, args, userId),
     run: async ({ message, args }) => {
       const reply = replyTo(message);
+      const playsBefore = getGamblingPlays(message.userId);
       const result = playCasinoResult(game, args, message.userId);
+      const playsAfter = getGamblingPlays(message.userId);
       await sendText(reply, result.message);
       await maybeSendEasterEgg(reply, result.bet);
-      if (getGamblingPlays(message.userId) >= GAMBLER_ACHIEVEMENT_PLAYS) {
+      if (playsBefore < GAMBLER_ACHIEVEMENT_PLAYS && playsAfter >= GAMBLER_ACHIEVEMENT_PLAYS) {
         await notifyAchievementKey(message, "sundays");
       }
     },

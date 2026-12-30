@@ -85,4 +85,18 @@ describe("whatsapp profile card renderer", () => {
     });
     await assertJpegCard(card);
   });
+
+  it("routes the default skin through the skin renderer", async () => {
+    const base = {
+      name: "Raka Pratama",
+      identity: "+628222",
+      role: "anggota",
+      quota: "Sisa 3 / 20",
+      stats: fullStats,
+    };
+    const skinCard = await renderProfileCard({ ...base, skin: "default" });
+    const classic = await renderProfileCard({ ...base });
+    await assertJpegCard(skinCard);
+    assert.notDeepEqual(skinCard, classic);
+  });
 });

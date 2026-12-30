@@ -180,8 +180,8 @@ function avatarImage(href: string | null, fonts: SkinFonts, name: string, cx: nu
       drawText(fonts.name, initial, { x: cx, y: cy + radius * 0.36, size: Math.round(radius * 1.08), fill: ink, align: "center" }).svg
     );
   }
-  return `<image x="${cx - radius}" y="${cy - radius}" width="${radius * 2}" height="${radius * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#avatarClip)" href="${href}"/>` +
-    `<clipPath id="avatarClip"><circle cx="${cx}" cy="${cy}" r="${radius}"/></clipPath>`;
+  return `<clipPath id="avatarClip"><circle cx="${cx}" cy="${cy}" r="${radius}"/></clipPath>` +
+    `<image x="${cx - radius}" y="${cy - radius}" width="${radius * 2}" height="${radius * 2}" preserveAspectRatio="xMidYMid slice" clip-path="url(#avatarClip)" href="${href}"/>`;
 }
 
 async function loadAsset(name: string): Promise<string> {

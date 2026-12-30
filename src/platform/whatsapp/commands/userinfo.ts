@@ -5,33 +5,12 @@ import { getWaStats } from "../../../lib/db.js";
 import { equippedSkinFor } from "../../../lib/skins.js";
 import { escapeWhatsApp } from "../../../lib/text.js";
 import { renderProfileCard, type ProfileCardStats } from "../profile-card.js";
+import { fetchProfilePhoto } from "../profile-photo.js";
 import { replyTo, sendImage, sendText } from "../reply.js";
-import type { IncomingMessage, WaCommand } from "../types.js";
-
-const PHOTO_TIMEOUT_MS = 8000;
-const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+import type { WaCommand } from "../types.js";
 
 function formatDate(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
-}
-
-async function fetchProfilePhoto(message: IncomingMessage): Promise<Buffer | null> {
-  const ids = [message.senderJid, message.senderAlt].filter(
-    (jid): jid is string => typeof jid === "string" && jid.length > 0,
-  );
-  for (const jid of ids) {
-    try {
-      const url = await message.sock.profilePictureUrl(jid, "image");
-      if (!url) continue;
-      const response = await fetch(url, { signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS) });
-      if (!response.ok) continue;
-      const buffer = Buffer.from(await response.arrayBuffer());
-      if (buffer.length > 0 && buffer.length <= PHOTO_MAX_BYTES) return buffer;
-    } catch (error) {
-      logCommandError("whatsapp foto profil userinfo", error);
-    }
-  }
-  return null;
 }
 
 export const userinfoCommand: WaCommand = {
@@ -79,7 +58,7 @@ export const userinfoCommand: WaCommand = {
     const detail = lines.join("\n");
     const displayName = message.name?.trim() || "Tanpa nama";
     const target = replyTo(message);
-    const photo = await fetchProfilePhoto(message);
+    const photo = await fetchProfilePhoto(message, "profil userinfo");
     try {
       const card = await renderProfileCard({
         name: message.name,

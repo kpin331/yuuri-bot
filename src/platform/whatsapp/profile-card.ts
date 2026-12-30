@@ -1,7 +1,6 @@
 import type { OpentypeFont } from "opentype.js";
 import sharp from "sharp";
 import { getGreetingCardDesign } from "../../lib/config.js";
-import { DEFAULT_SKIN_ID } from "../../lib/skins.js";
 import { renderSkinProfileCard } from "./skin-card.js";
 import {
   avatarSvg,
@@ -313,7 +312,7 @@ function renderSorak(data: ProfileCardData, href: string | null): string {
 }
 
 export async function renderProfileCard(data: ProfileCardData): Promise<Buffer> {
-  if (data.skin && data.skin !== DEFAULT_SKIN_ID) {
+  if (data.skin) {
     return renderSkinProfileCard(data.skin, {
       name: data.name,
       identity: data.identity,

@@ -10,6 +10,7 @@ import {
   type SkinDef,
 } from "../../../lib/skins.js";
 import { renderProfileCard } from "../profile-card.js";
+import { fetchProfilePhoto } from "../profile-photo.js";
 import { replyTo, sendImage, sendText } from "../reply.js";
 import type { IncomingMessage, WaCommand } from "../types.js";
 
@@ -35,7 +36,7 @@ function statusLabel(skin: SkinDef, userId: string): string {
 }
 
 function skinLine(skin: SkinDef, userId: string, p: string): string {
-  return `${p}${skin.name} — ${statusLabel(skin, userId)}`;
+  return `${p}${skin.name} - ${statusLabel(skin, userId)}`;
 }
 
 function skinListText(userId: string, p: string): string {
@@ -58,13 +59,14 @@ async function showPreview(message: IncomingMessage, role: Role, skin: SkinDef):
         lastSeen: new Date(raw.lastSeen).toISOString().slice(0, 10),
       }
     : null;
+  const photo = await fetchProfilePhoto(message, "pratinjau skin");
   const card = await renderProfileCard({
     name: message.name,
     identity: identityOf(message),
     role: roleName(role),
     quota,
     stats,
-    photo: null,
+    photo,
     skin: skin.id,
   });
   await sendImage(replyTo(message), card, `Pratinjau skin ${skin.name}`, "skin.jpg");
@@ -99,7 +101,7 @@ export const shopCommand: WaCommand = {
     const parts = args.trim().split(/\s+/).filter(Boolean);
     const category = parts[0]?.toLowerCase() ?? "";
     if (!category) {
-      await sendText(reply, [`*Toko*`, `- ${p}shop skin — Skin profil`, `- ${p}shop skin <nama> — Beli skin`].join("\n"));
+      await sendText(reply, [`*Toko*`, `- ${p}shop skin - Skin profil`, `- ${p}shop skin <nama> - Beli skin`].join("\n"));
       return;
     }
     if (category !== "skin") {

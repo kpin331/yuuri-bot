@@ -57,6 +57,15 @@ describe("new achievements", () => {
     assert.equal(sent.filter((t) => t.includes("SUNDA PRO MAX")).length, 1);
   });
 
+  it("does not grant the casino achievement outside a completed round", async () => {
+    for (let i = 0; i < 100; i += 1) recordGamblingOutcome("628222", false, 1_700_000_000_000 + i * 1_000);
+    const coin = casinoCommands.find((command) => command.name === "coin")!;
+    const { message, sent } = createMessage();
+    await coin.run({ message, args: "tidak valid", role: "member" });
+    assert.equal(sent.some((text) => text.includes("SUNDA PRO MAX")), false);
+    assert.equal(listAchievements("628222").length, 0);
+  });
+
   it("grants borong truss when ten potions are bought at once", () => {
     handleRpg("whatsapp", "628222", "buat warrior", ".", "m1");
     changeBalance("628222", 100_000);

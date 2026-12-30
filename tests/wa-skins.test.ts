@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import sharp from "sharp";
 import { changeBalance, getWallet } from "../src/lib/casino-storage.js";
 import { closeDatabase, getEquippedSkinId, initDatabase, ownsWaSkin } from "../src/lib/db.js";
 import { findSkin, SKINS } from "../src/lib/skins.js";
@@ -12,13 +13,20 @@ interface SentContent {
   caption?: string;
 }
 
-function createMessage(sent: SentContent[], userId = "628222"): IncomingMessage {
+const originalFetch = globalThis.fetch;
+
+function createMessage(
+  sent: SentContent[],
+  userId = "628222",
+  sockExtra: Record<string, unknown> = {},
+): IncomingMessage {
   return {
     sock: {
       sendMessage: async (_jid: string, content: SentContent) => {
         sent.push(content);
         return { key: { id: `bot-${sent.length}` } };
       },
+      ...sockExtra,
     },
     chatId: "628222@s.whatsapp.net",
     isGroup: false,
@@ -39,7 +47,10 @@ describe("WhatsApp skin shop and commands", () => {
     initDatabase(":memory:");
   });
 
-  afterEach(() => closeDatabase());
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    closeDatabase();
+  });
 
   it("lists all skins with prices in .shop skin", async () => {
     const sent: SentContent[] = [];
@@ -84,6 +95,34 @@ describe("WhatsApp skin shop and commands", () => {
     assert.equal(getEquippedSkinId("628222"), "default-dark");
     await skinCommand.run({ message, args: "owned", role: "member" });
     assert.match(sent.at(-1)?.text ?? "", /default dark/i);
+  });
+
+  it("downloads the profile photo for a skin preview", async () => {
+    const sent: SentContent[] = [];
+    let lookups = 0;
+    let downloads = 0;
+    const message = createMessage(sent, "628222", {
+      profilePictureUrl: async (jid: string) => {
+        assert.equal(jid, "628222@s.whatsapp.net");
+        lookups += 1;
+        return "https://example.test/avatar.png";
+      },
+    });
+    const photo = await sharp({
+      create: { width: 64, height: 64, channels: 3, background: "#3A6B8C" },
+    }).png().toBuffer();
+    globalThis.fetch = (async () => {
+      downloads += 1;
+      return new Response(photo, { status: 200 });
+    }) as typeof fetch;
+
+    await skinCommand.run({ message, args: "look terminal", role: "member" });
+
+    assert.equal(lookups, 1);
+    assert.equal(downloads, 1);
+    assert.equal(sent.length, 1);
+    assert.ok(Buffer.isBuffer(sent[0]?.image));
+    assert.equal(sent[0]?.caption, "Pratinjau skin terminal");
   });
 
   it("finds skins by name and alias", () => {
