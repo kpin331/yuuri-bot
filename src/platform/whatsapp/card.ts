@@ -8,7 +8,17 @@ export type CardDesign = 1 | 2 | 3;
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 675;
 
-export type FontKey = "georgiaBold" | "georgiaItalic" | "segoe" | "segoeBold" | "arialBlack";
+export type FontKey =
+  | "georgiaBold"
+  | "georgiaItalic"
+  | "segoe"
+  | "segoeBold"
+  | "arialBlack"
+  | "consola"
+  | "consolaBold"
+  | "tahoma"
+  | "tahomaBold"
+  | "symbol";
 
 const WINDIR = process.env.WINDIR ?? process.env.SystemRoot ?? "C:\\Windows";
 
@@ -49,6 +59,35 @@ const FONT_CANDIDATES: Record<FontKey, string[]> = {
     "/Library/Fonts/Arial Black.ttf",
     "/usr/share/fonts/truetype/msttcorefonts/Arial_Black.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+  ],
+  consola: [
+    join(WINDIR, "Fonts", "consola.ttf"),
+    "/System/Library/Fonts/Supplemental/Courier New.ttf",
+    "/Library/Fonts/Courier New.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+  ],
+  consolaBold: [
+    join(WINDIR, "Fonts", "consolab.ttf"),
+    "/System/Library/Fonts/Supplemental/Courier New Bold.ttf",
+    "/Library/Fonts/Courier New Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+  ],
+  tahoma: [
+    join(WINDIR, "Fonts", "tahoma.ttf"),
+    "/System/Library/Fonts/Supplemental/Verdana.ttf",
+    "/Library/Fonts/Verdana.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+  ],
+  tahomaBold: [
+    join(WINDIR, "Fonts", "tahomabd.ttf"),
+    "/System/Library/Fonts/Supplemental/Verdana Bold.ttf",
+    "/Library/Fonts/Verdana Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+  ],
+  symbol: [
+    join(WINDIR, "Fonts", "seguisym.ttf"),
+    "/System/Library/Fonts/Apple Symbols.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
   ],
 };
 

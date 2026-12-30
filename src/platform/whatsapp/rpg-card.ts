@@ -2,6 +2,7 @@ import type { OpentypeFont } from "opentype.js";
 import sharp from "sharp";
 import { getGreetingCardDesign } from "../../lib/config.js";
 import { CLASSES, type RpgSnapshot } from "../../lib/rpg.js";
+import { DEFAULT_SKIN_ID, getSkin } from "../../lib/skins.js";
 import {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -17,6 +18,7 @@ export interface RpgCardData {
   prefix: string;
   snapshot: RpgSnapshot;
   design?: CardDesign;
+  skin?: string;
 }
 
 interface CardPalette {
@@ -391,8 +393,54 @@ function renderSorak(data: RpgCardData): string {
   return svgDocument(CARD_WIDTH, CARD_HEIGHT, body, "");
 }
 
+function renderSkin(data: RpgCardData): string {
+  const skin = getSkin(data.skin ?? DEFAULT_SKIN_ID);
+  const th = skin.theme;
+  const fonts: CardFonts = {
+    brand: loadFont(skin.fonts.brand),
+    name: loadFont(skin.fonts.name),
+    label: loadFont(skin.fonts.label),
+    value: loadFont(skin.fonts.value),
+  };
+  const palette: CardPalette = {
+    ink: th.ink,
+    body: th.body,
+    section: th.brand,
+    badgeFill: th.badgeFill,
+    badgeInk: th.badgeInk,
+    track: th.track,
+    bar: th.accent,
+    footer: th.body,
+    footerRule: th.rule,
+  };
+  const header = headerSvg({
+    name: data.name,
+    snapshot: data.snapshot,
+    palette,
+    fonts,
+    brandFill: th.brand,
+    contextFill: th.body,
+    nameFill: th.ink,
+    levelFill: th.ink,
+    rightLimit: RIGHT,
+    nameMaxWidth: CONTENT_WIDTH,
+  });
+  const content = townContent(data.snapshot, palette, fonts);
+  const footer = footerSvg({ prefix: data.prefix, palette, fonts });
+  const body = `
+    <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="${th.surface}"/>
+    <line x1="${LEFT}" y1="220" x2="${RIGHT}" y2="220" stroke="${th.rule}" stroke-width="2" stroke-linecap="round"/>
+    ${header}
+    ${content}
+    ${footer}
+  `;
+  return svgDocument(CARD_WIDTH, CARD_HEIGHT, body, "");
+}
+
 export async function renderRpgCard(data: RpgCardData): Promise<Buffer> {
   const design = data.design ?? getGreetingCardDesign();
-  const svg = design === 2 ? renderLampion(data) : design === 3 ? renderSorak(data) : renderUndangan(data);
+  const svg = data.skin && data.skin !== DEFAULT_SKIN_ID
+    ? renderSkin(data)
+    : design === 2 ? renderLampion(data) : design === 3 ? renderSorak(data) : renderUndangan(data);
   return sharp(Buffer.from(svg)).jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer();
 }

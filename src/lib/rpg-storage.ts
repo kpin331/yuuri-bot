@@ -1,6 +1,6 @@
 import { getDb } from "./db.js";
 import { getWallet, isBalanceFrozen } from "./casino-storage.js";
-import { prepareRpgPurchase, renderRpgShop } from "./rpg-shop.js";
+import { BULK_PURCHASE_THRESHOLD, prepareRpgPurchase, renderRpgShop } from "./rpg-shop.js";
 import { actRpg, CLASSES, createCharacter, renderRpg, renderRpgHelp, ROLE_ICONS, type Character, type Role } from "./rpg.js";
 
 export function getRpgCharacter(platform: string, userId: string): Character | null {
@@ -10,7 +10,14 @@ export function getRpgCharacter(platform: string, userId: string): Character | n
   return row ? JSON.parse(row.state) : null;
 }
 
-export function handleRpg(platform: string, userId: string, input: string, prefix: string, messageId: string): string {
+export function handleRpg(
+  platform: string,
+  userId: string,
+  input: string,
+  prefix: string,
+  messageId: string,
+  onBulkPurchase?: (quantity: number) => void,
+): string {
   const db = getDb();
   if (!db) return "Penyimpanan RPG sedang tidak tersedia.";
   db.exec("BEGIN IMMEDIATE");
@@ -49,6 +56,7 @@ export function handleRpg(platform: string, userId: string, input: string, prefi
             character = purchase.character;
             purchased = true;
             outcome = `${purchase.message}\nSisa saldo kasino: Rp${(wallet.balance - purchase.cost).toLocaleString("id-ID")}.`;
+            if (purchase.quantity >= BULK_PURCHASE_THRESHOLD) onBulkPurchase?.(purchase.quantity);
           }
         }
       } else outcome = actRpg(character, input);

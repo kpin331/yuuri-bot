@@ -1,5 +1,6 @@
 import { getCommandPrefix } from "../../../lib/config.js";
 import { logCommandError } from "../../../lib/command-error.js";
+import { equippedSkinFor } from "../../../lib/skins.js";
 import { drinkMessage, eatMessage, getSurvival, restMessage, type SurvivalStats } from "../../../lib/survival.js";
 import { escapeWhatsApp } from "../../../lib/text.js";
 import { renderMeCard } from "../me-card.js";
@@ -30,7 +31,7 @@ export const meCommand: WaCommand = {
     const displayName = message.name?.trim() || "Tanpa nama";
     const target = replyTo(message);
     try {
-      const card = await renderMeCard({ name: message.name, stats });
+      const card = await renderMeCard({ name: message.name, stats, skin: equippedSkinFor(message.userId) });
       await sendImage(target, card, `❤️ ${displayName}`, "kondisi.jpg");
       return;
     } catch (error) {

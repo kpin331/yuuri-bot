@@ -1,8 +1,12 @@
 import { playCasinoResult, validateCasino, type CasinoGame } from "../../../lib/casino.js";
 import { getWallet } from "../../../lib/casino-storage.js";
+import { getGamblingPlays } from "../../../lib/addiction.js";
+import { notifyAchievementKey } from "../achievements.js";
 import { maybeSendEasterEgg } from "../easter-egg.js";
 import { replyTo, sendText } from "../reply.js";
 import type { WaCommand } from "../types.js";
+
+export const GAMBLER_ACHIEVEMENT_PLAYS = 100;
 
 function command(name: string, game: CasinoGame): WaCommand {
   return {
@@ -14,6 +18,9 @@ function command(name: string, game: CasinoGame): WaCommand {
       const result = playCasinoResult(game, args, message.userId);
       await sendText(reply, result.message);
       await maybeSendEasterEgg(reply, result.bet);
+      if (getGamblingPlays(message.userId) >= GAMBLER_ACHIEVEMENT_PLAYS) {
+        await notifyAchievementKey(message, "sundays");
+      }
     },
   };
 }

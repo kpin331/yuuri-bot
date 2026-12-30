@@ -10,6 +10,7 @@ import {
   isRegisterOnly,
 } from "../../lib/config.js";
 import {
+  getDb,
   isCommandEnabled,
   isDatabaseReady,
   isWaBanned,
@@ -21,6 +22,8 @@ import {
 } from "../../lib/db.js";
 import { addXp } from "../../lib/xp-storage.js";
 import { isBalanceFrozen } from "../../lib/casino-storage.js";
+import { ACHIEVEMENTS, hasAchievement } from "../../lib/achievements.js";
+import { notifyAchievementKey } from "./achievements.js";
 import {
   getActiveJob,
   isWorkAllowedCommand,
@@ -51,6 +54,14 @@ import { downloadMedia, extractMentionedJids } from "./message.js";
 import { identityKeys, rememberIncomingName } from "./contact-names.js";
 
 const MAX_AI_IMAGE_BYTES = 8 * 1024 * 1024;
+const SULTAN_BALANCE = 100_000_000;
+
+function walletBalance(userId: string): number {
+  const row = getDb()?.prepare("SELECT balance FROM casino_wallets WHERE user_id = ?").get(userId) as
+    | { balance?: unknown }
+    | undefined;
+  return Number(row?.balance ?? 0);
+}
 const REGISTER_REQUIRED_MESSAGE = "🚫kamu belum daftar. silahkan pakai .daftar untuk melanjutkan";
 
 interface ParsedCommand {
@@ -287,6 +298,12 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
 
   const parsed = parseCommand(message.text);
   if (!parsed) {
+    if (message.text.trim() === ".") {
+      if (!isEveryoneAllowed() && baseRole === "member") return;
+      if (await gateCurrentMember(message, baseRole)) return;
+      await notifyAchievementKey(message, "dot");
+      return;
+    }
     if (!isEveryoneAllowed() && baseRole === "member") return;
     if (
       message.text &&
@@ -480,6 +497,9 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
         displayName: message.name,
         amount: rollXp(),
       });
+    }
+    if (!hasAchievement(message.userId, ACHIEVEMENTS.sultan.id) && walletBalance(message.userId) >= SULTAN_BALANCE) {
+      await notifyAchievementKey(message, "sultan");
     }
     writeLog("COMMAND", `whatsapp ${parsed.prefix}${parsed.name} status=success`);
   } catch (error) {

@@ -138,6 +138,20 @@ function sections(p: string): MenuSection[] {
       ],
     },
     {
+      slug: "shop",
+      icon: "🛍️",
+      title: "Toko",
+      items: [
+        { name: "shop", label: `${p}shop — Tampilkan kategori toko` },
+        { name: "shop", label: `${p}shop skin — Daftar harga skin dan status` },
+        { name: "shop", label: `${p}shop skin <nama> — Beli skin dengan saldo wallet` },
+        { name: "skin", label: `${p}skin — Daftar semua skin` },
+        { name: "skin", label: `${p}skin look <nama> — Pratinjau skin` },
+        { name: "skin", label: `${p}skin set <nama> — Pasang skin` },
+        { name: "skin", label: `${p}skin owned — Skin yang sudah dimiliki` },
+      ],
+    },
+    {
       slug: "survival",
       icon: "❤️",
       title: "Survival",
@@ -220,6 +234,10 @@ function ownerItems(p: string): Item[] {
     { name: "powershell", label: "POWERSHELL: {perintah} - Jalankan di sesi baru (khusus pemilik)" },
     { name: "git", label: "#git - Tinjau perubahan, lalu commit dan push (khusus pemilik)" },
     { name: "toggle", label: "$toggle <perintah> on|off — Ubah status command (khusus pemilik)" },
+    { name: null, label: "RED ZONE" },
+    { name: "resetall", label: "$resetall confirm - Hapus semua data bot dan mulai dari nol (khusus pemilik)" },
+    { name: "resetmoney", label: "$resetmoney confirm - Nolkan semua saldo user (khusus pemilik)" },
+    { name: "forgetuser", label: "$forgetuser <nomor|balasan> confirm - Hapus semua data satu user (khusus pemilik)" },
   ];
 }
 

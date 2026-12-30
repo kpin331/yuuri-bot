@@ -16,6 +16,7 @@ const CATEGORY_SLUGS = [
   "multimedia",
   "alat",
   "kasino",
+  "shop",
   "keuangan",
   "survival",
   "pengunduh",

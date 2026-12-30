@@ -5,6 +5,18 @@ export interface AchievementRecord {
   earnedAt: number;
 }
 
+export interface AchievementDef {
+  id: string;
+  label: string;
+}
+
+export const ACHIEVEMENTS = {
+  sundays: { id: "sunda-pro-max", label: "SUNDA PRO MAX🤑🤑🤑" },
+  borong: { id: "borong-truss", label: "borong truss" },
+  dot: { id: "titik", label: "???" },
+  sultan: { id: "sultan", label: "si paling sultan" },
+} as const satisfies Record<string, AchievementDef>;
+
 function normalizeId(achievementId: string): string {
   return achievementId.trim();
 }

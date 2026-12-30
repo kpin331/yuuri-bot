@@ -133,6 +133,7 @@ export function initDatabase(path: string = getDbPath()): void {
       user_id         TEXT PRIMARY KEY,
       streak          INTEGER NOT NULL DEFAULT 0 CHECK(streak >= 0),
       last_settled_at INTEGER NOT NULL DEFAULT 0,
+      plays           INTEGER NOT NULL DEFAULT 0,
       updated_at      INTEGER NOT NULL
     );
 
@@ -141,6 +142,19 @@ export function initDatabase(path: string = getDbPath()): void {
       achievement_id TEXT NOT NULL,
       earned_at      INTEGER NOT NULL,
       PRIMARY KEY (user_id, achievement_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS wa_skins (
+      user_id   TEXT NOT NULL,
+      skin_id   TEXT NOT NULL,
+      bought_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, skin_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS wa_skin_equipped (
+      user_id    TEXT PRIMARY KEY,
+      skin_id    TEXT NOT NULL,
+      updated_at INTEGER NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS wa_groups (
@@ -300,6 +314,11 @@ export function initDatabase(path: string = getDbPath()): void {
   }
   if (!walletColumns.some((column) => column.name === "bank_balance")) {
     database.exec("ALTER TABLE casino_wallets ADD COLUMN bank_balance INTEGER NOT NULL DEFAULT 0 CHECK(bank_balance >= 0)");
+  }
+
+  const addictionColumns = database.prepare("PRAGMA table_info(wa_addiction)").all() as Array<{ name: string }>;
+  if (!addictionColumns.some((column) => column.name === "plays")) {
+    database.exec("ALTER TABLE wa_addiction ADD COLUMN plays INTEGER NOT NULL DEFAULT 0");
   }
 
   const quotaColumns = database.prepare("PRAGMA table_info(platform_quota)").all() as Array<{ name: string }>;
@@ -912,4 +931,147 @@ export function removeStickerCatalogEntry(name: string): number {
   if (!db) return 0;
   const result = db.prepare("DELETE FROM sticker_catalog WHERE name = ? COLLATE NOCASE").run(name.trim());
   return Number(result.changes);
+}
+
+export function listOwnedSkins(userId: string): string[] {
+  if (!db) return [];
+  return db
+    .prepare("SELECT skin_id FROM wa_skins WHERE user_id = ? ORDER BY bought_at ASC, skin_id ASC")
+    .all(userId)
+    .map((row) => String(row.skin_id));
+}
+
+export function ownsWaSkin(userId: string, skinId: string): boolean {
+  if (!db) return false;
+  return db.prepare("SELECT 1 FROM wa_skins WHERE user_id = ? AND skin_id = ?").get(userId, skinId) !== undefined;
+}
+
+export function grantWaSkin(userId: string, skinId: string, at: number = Date.now()): boolean {
+  if (!db) return false;
+  const result = db
+    .prepare("INSERT OR IGNORE INTO wa_skins (user_id, skin_id, bought_at) VALUES (?, ?, ?)")
+    .run(userId, skinId, Math.trunc(at));
+  return Number(result.changes) > 0;
+}
+
+export function getEquippedSkinId(userId: string): string | null {
+  if (!db) return null;
+  const row = db.prepare("SELECT skin_id FROM wa_skin_equipped WHERE user_id = ?").get(userId);
+  return row ? String(row.skin_id) : null;
+}
+
+export function setEquippedSkinId(userId: string, skinId: string, at: number = Date.now()): void {
+  if (!db) throw new Error("Penyimpanan belum siap.");
+  db.prepare(
+    `INSERT INTO wa_skin_equipped (user_id, skin_id, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET skin_id = excluded.skin_id, updated_at = excluded.updated_at`,
+  ).run(userId, skinId, Math.trunc(at));
+}
+
+// Tables wiped by the RED ZONE reset commands. bot_settings and command_states
+// stay so the bot keeps its configuration and command toggles.
+const USER_DATA_TABLES = [
+  "rpg_characters",
+  "rpg_purchases",
+  "rpg_receipts",
+  "platform_quota",
+  "wa_users",
+  "wa_contact_names",
+  "wa_user_aliases",
+  "wa_registrations",
+  "wa_survival",
+  "wa_jobs",
+  "wa_addiction",
+  "wa_achievements",
+  "wa_groups",
+  "wa_activity",
+  "wa_command_activity",
+  "wa_bans",
+  "xp",
+  "casino_wallets",
+  "casino_blackjack",
+  "casino_loans",
+  "level_points",
+  "wordle_sessions",
+  "wordle_stats",
+  "wordle_xp_claims",
+  "ulartangga_sessions",
+  "ulartangga_stats",
+  "ulartangga_xp_claims",
+  "user_investments",
+  "wa_skins",
+  "wa_skin_equipped",
+  "sticker_catalog",
+] as const;
+
+const USER_ID_TABLES = [
+  "rpg_characters",
+  "rpg_purchases",
+  "rpg_receipts",
+  "platform_quota",
+  "wa_users",
+  "wa_user_aliases",
+  "wa_registrations",
+  "wa_survival",
+  "wa_jobs",
+  "wa_addiction",
+  "wa_achievements",
+  "wa_activity",
+  "wa_command_activity",
+  "wa_bans",
+  "xp",
+  "casino_wallets",
+  "casino_blackjack",
+  "casino_loans",
+  "level_points",
+  "wordle_sessions",
+  "wordle_stats",
+  "wordle_xp_claims",
+  "ulartangga_sessions",
+  "ulartangga_stats",
+  "ulartangga_xp_claims",
+  "user_investments",
+  "wa_skins",
+  "wa_skin_equipped",
+] as const;
+
+export function resetAllData(): void {
+  if (!db) throw new Error("Penyimpanan belum siap.");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const table of USER_DATA_TABLES) db.exec(`DELETE FROM ${table}`);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export function resetAllMoney(): void {
+  if (!db) throw new Error("Penyimpanan belum siap.");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec("UPDATE casino_wallets SET balance = 0, points = 0, bank_balance = 0, updated_at = " + Date.now());
+    db.exec("DELETE FROM casino_blackjack");
+    db.exec("DELETE FROM casino_loans");
+    db.exec("DELETE FROM user_investments");
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export function forgetWaUser(userId: string): void {
+  if (!db) throw new Error("Penyimpanan belum siap.");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const table of USER_ID_TABLES) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
+    db.prepare("DELETE FROM wa_contact_names WHERE identity = ?").run(userId);
+    db.prepare("DELETE FROM wa_user_aliases WHERE alias_id = ?").run(userId);
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }

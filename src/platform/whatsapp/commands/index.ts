@@ -45,6 +45,8 @@ import { rollCommand } from "./roll.js";
 import { calcCommand, chooseCommand, flipCommand } from "./quick-tools.js";
 import { base64Command, hashCommand, timeCommand, uuidCommand } from "./text-tools.js";
 import { investCommand, statusInvestCommand } from "./invest.js";
+import { shopCommand, skinCommand } from "./skin.js";
+import { forgetUserCommand, resetAllCommand, resetMoneyCommand } from "./redzone.js";
 
 // Every WhatsApp command, in menu order.
 // so the shared enable/disable state applies to both platforms.
@@ -62,6 +64,8 @@ const ALL: WaCommand[] = [
   groupinfoCommand,
   userinfoCommand,
   quotaCommand,
+  shopCommand,
+  skinCommand,
   ...casinoCommands,
   chanceCommand,
   ...economyCommands,
@@ -107,6 +111,9 @@ const ALL: WaCommand[] = [
   tsTestCommand,
   purgeCommand,
   investCommand,
+  resetAllCommand,
+  resetMoneyCommand,
+  forgetUserCommand,
 ];
 
 const byName = new Map<string, WaCommand>();

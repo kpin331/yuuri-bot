@@ -2,6 +2,7 @@ import { getQuota } from "../../../core/access.js";
 import { formatWait } from "../../../core/time.js";
 import { logCommandError } from "../../../lib/command-error.js";
 import { getWaStats } from "../../../lib/db.js";
+import { equippedSkinFor } from "../../../lib/skins.js";
 import { escapeWhatsApp } from "../../../lib/text.js";
 import { renderProfileCard, type ProfileCardStats } from "../profile-card.js";
 import { replyTo, sendImage, sendText } from "../reply.js";
@@ -89,6 +90,7 @@ export const userinfoCommand: WaCommand = {
         quotaReset,
         stats,
         photo,
+        skin: equippedSkinFor(message.userId),
       });
       await sendImage(target, card, `📃 ${displayName}`, "profil.jpg");
       return;

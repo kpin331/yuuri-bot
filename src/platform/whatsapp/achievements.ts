@@ -1,4 +1,4 @@
-import { awardAchievement } from "../../lib/achievements.js";
+import { ACHIEVEMENTS, awardAchievement, type AchievementDef } from "../../lib/achievements.js";
 import { mentionFor } from "./mentions.js";
 import { replyTo, sendText } from "./reply.js";
 import type { IncomingMessage } from "./types.js";
@@ -19,4 +19,20 @@ export async function notifyAchievement(
   const mention = mentionFor(message);
   await sendText(replyTo(message), achievementText(mention.token, label), { mentions: [mention.jid] });
   return true;
+}
+
+export async function notifyAchievementDef(
+  message: IncomingMessage,
+  def: AchievementDef,
+  at: number = Date.now(),
+): Promise<boolean> {
+  return notifyAchievement(message, def.id, def.label, at);
+}
+
+export async function notifyAchievementKey(
+  message: IncomingMessage,
+  key: keyof typeof ACHIEVEMENTS,
+  at: number = Date.now(),
+): Promise<boolean> {
+  return notifyAchievementDef(message, ACHIEVEMENTS[key], at);
 }
