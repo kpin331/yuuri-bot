@@ -39,6 +39,7 @@ import { maybeHandleDaftarReply } from "./commands/daftar.js";
 import { maybeHandleInvestReply } from "./commands/invest.js";
 import { menuCommand } from "./commands/menu.js";
 import { maybeHandlePlayReply, playStore } from "./commands/play.js";
+import { maybeHandleStickerAlbumImage } from "./commands/sticker.js";
 import { maybeHandleWordleReply } from "./commands/wordle.js";
 import { runWhatsAppAiReply } from "./ai-reply.js";
 import { findCatalogSticker, whatsappStickerId } from "../../lib/sticker-catalog.js";
@@ -295,6 +296,7 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
   }
   if (await maybeHandleBratReply(message)) return;
   if (await maybeHandlePlayReply(message)) return;
+  if (await maybeHandleStickerAlbumImage(message)) return;
 
   const parsed = parseCommand(message.text);
   if (!parsed) {
