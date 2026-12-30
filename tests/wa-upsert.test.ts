@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   APPEND_MAX_AGE_MS,
   createMessageDeduper,
+  formatUpsertCounts,
   shouldHandleUpsert,
 } from "../src/platform/whatsapp/upsert.js";
 
@@ -26,6 +27,21 @@ describe("whatsapp messages.upsert filter", () => {
     assert.equal(shouldHandleUpsert(old, "append", NOW), false);
     assert.equal(shouldHandleUpsert({}, "append", NOW), false);
     assert.equal(shouldHandleUpsert(recent, "history", NOW), false);
+  });
+
+  it("formats upsert diagnostics without message content", () => {
+    const detail = formatUpsertCounts("append", {
+      received: 120,
+      accepted: 2,
+      skippedOld: 115,
+      skippedDuplicate: 1,
+      skippedIgnored: 2,
+    });
+
+    assert.equal(
+      detail,
+      "type=append received=120 accepted=2 skipped_old=115 skipped_duplicate=1 skipped_ignored=2",
+    );
   });
 
   it("dedupes messages per chat and keeps the cache bounded", () => {

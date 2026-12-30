@@ -25,6 +25,18 @@ export function shouldHandleUpsert(
   return now - seconds * 1000 <= APPEND_MAX_AGE_MS;
 }
 
+export interface UpsertCounts {
+  received: number;
+  accepted: number;
+  skippedOld: number;
+  skippedDuplicate: number;
+  skippedIgnored: number;
+}
+
+export function formatUpsertCounts(type: string, counts: UpsertCounts): string {
+  return `type=${type} received=${counts.received} accepted=${counts.accepted} skipped_old=${counts.skippedOld} skipped_duplicate=${counts.skippedDuplicate} skipped_ignored=${counts.skippedIgnored}`;
+}
+
 export function createMessageDeduper(
   limit = SEEN_LIMIT,
 ): (message: { key?: { id?: string | null; remoteJid?: string | null } }) => boolean {

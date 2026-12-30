@@ -15,7 +15,7 @@ import { rememberContactNames } from "./contact-names.js";
 import { extractIncoming } from "./message.js";
 import { logger, installSessionLogRedaction } from "./logger.js";
 import type { IncomingMessage, GroupParticipantsEvent } from "./types.js";
-import { createMessageDeduper, shouldHandleUpsert } from "./upsert.js";
+import { createMessageDeduper, formatUpsertCounts, shouldHandleUpsert } from "./upsert.js";
 
 export interface ConnectionOptions {
   onIncoming: (message: IncomingMessage) => Promise<void>;
@@ -122,16 +122,37 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
       sock.ev.on("messages.upsert", ({ messages, type }) => {
         if (socket !== sock) return;
         const incoming: IncomingMessage[] = [];
+        let skippedOld = 0;
+        let skippedDuplicate = 0;
+        let skippedIgnored = 0;
         for (const raw of messages) {
-          if (!shouldHandleUpsert(raw, type)) continue;
-          if (!rememberMessage(raw)) continue;
+          if (!shouldHandleUpsert(raw, type)) {
+            skippedOld += 1;
+            continue;
+          }
+          if (!rememberMessage(raw)) {
+            skippedDuplicate += 1;
+            continue;
+          }
           try {
             const message = extractIncoming(sock, raw);
             if (message) incoming.push(message);
+            else skippedIgnored += 1;
           } catch (error) {
+            skippedIgnored += 1;
             logCommandError("whatsapp baca pesan", error);
           }
         }
+        writeLog(
+          "WA_UPSERT",
+          formatUpsertCounts(type, {
+            received: messages.length,
+            accepted: incoming.length,
+            skippedOld,
+            skippedDuplicate,
+            skippedIgnored,
+          }),
+        );
         if (incoming.length > 0) void handleMessages(incoming);
       });
 
@@ -158,9 +179,12 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
           });
           writeLog("AUTH", "WhatsApp pairing QR displayed; payload omitted from log");
         }
+        if (update.receivedPendingNotifications === true) {
+          console.log("Sinkronisasi pesan offline selesai.");
+        }
         if (update.connection === "open") {
           clearReconnectTimer();
-          console.log("WhatsApp terhubung.");
+          console.log("WhatsApp terhubung. Menunggu sinkronisasi pesan offline…");
           options.onOpen?.(sock);
         }
         if (update.connection === "close") {
