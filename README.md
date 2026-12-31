@@ -165,6 +165,7 @@ Command berikut khusus pemilik.
 | `$stickeradd`, `$stickerremove` | Menambahkan atau menghapus stiker dari katalog yang dipakai AI. |
 | `$aireset` | Menghapus riwayat percakapan AI sesuai cakupan yang dipilih. |
 | `$add-personality`, `$switch-personality` | Menyimpan persona AI atau mengaktifkan persona lain. Pergantian persona mereset riwayat AI semua chat. |
+| `!ai set gemini\|openrouter` | Mengganti provider AI antara Gemini dan OpenRouter. Pilihan tersimpan di `bot_settings` dan langsung berlaku tanpa restart. Khusus pemilik. |
 | `$sys` | Menampilkan informasi sistem host bot. |
 | `.status` | Menampilkan perangkat host bot (Windows atau Termux) serta status langsung OpenRouter, Gelbooru, dan Danbooru, ditambah status konfigurasi Pixiv dan Spotify. |
 | `.chance` | Mengatur peluang menang semua permainan kasino virtual dari 0 sampai 100 persen. Khusus pemilik. |

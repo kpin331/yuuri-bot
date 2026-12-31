@@ -83,6 +83,7 @@ function sections(p: string): MenuSection[] {
       items: [
         { name: "aiask", label: `${p}aiask <pertanyaan> - Tanya AI langsung` },
         { name: "ai", label: `!ai on|off - Aktifkan atau nonaktifkan balasan AI (admin)` },
+        { name: "ai", label: `!ai set gemini|openrouter - Ganti provider AI (pemilik)` },
       ],
     },
     {

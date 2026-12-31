@@ -1,3 +1,4 @@
+import { getAiProvider } from "./ai-provider.js";
 import { getActivePersonality } from "./personality.js";
 
 type GeminiRole = "user" | "model";
@@ -144,8 +145,10 @@ async function requestReply(
   image?: GeminiImage,
   mode: GeminiReplyMode = "chat",
 ): Promise<GeminiChatReply> {
-  const apiKey = process.env.OPENROUTER_API?.trim();
-  if (!apiKey) throw new GeminiChatError("not-configured");
+  const provider = getAiProvider();
+  const providerName = provider === "openrouter" ? "OpenRouter" : "Gemini";
+  const apiKey = (provider === "openrouter" ? process.env.OPENROUTER_API : process.env.GEMINI_API)?.trim();
+  if (!apiKey) throw new GeminiChatError("not-configured", providerName);
   if (prompt.length > MAX_INPUT_LENGTH) throw new GeminiChatError("input-too-long");
 
   const isQa = mode === "qa";
@@ -165,8 +168,12 @@ async function requestReply(
   const responseFormat = isQa
     ? 'Balas hanya dengan objek JSON {"reply":"teks jawaban"}. Tanpa Markdown.'
     : 'Balas hanya dengan objek JSON {"reply":"teks balasan","stickerName":"none atau nama stiker"}. Tanpa Markdown.';
-  const url = "https://openrouter.ai/api/v1/chat/completions";
-  const body = {
+  const isOpenRouter = provider === "openrouter";
+  const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+  const url = isOpenRouter
+    ? "https://openrouter.ai/api/v1/chat/completions"
+    : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const body = isOpenRouter ? {
     model: getOpenRouterModel(),
     messages: [
       { role: "system", content: `${instruction}\n${responseFormat}` },
@@ -180,55 +187,87 @@ async function requestReply(
       ] : prompt },
     ],
     max_tokens: 600,
+  } : {
+    systemInstruction: { parts: [{ text: instruction }] },
+    contents: [...history, { role: "user", parts: [{ text: prompt }, ...(inlineData ? [{ inlineData }] : [])] }],
+    generationConfig: {
+      maxOutputTokens: 600,
+      responseMimeType: "application/json",
+      responseSchema: isQa
+        ? {
+          type: "OBJECT",
+          properties: { reply: { type: "STRING" } },
+          required: ["reply"],
+          propertyOrdering: ["reply"],
+        }
+        : {
+          type: "OBJECT",
+          properties: {
+            reply: { type: "STRING" },
+            stickerName: { type: "STRING", enum: [...new Set(["none", ...stickerNames])] },
+          },
+          required: ["reply", "stickerName"],
+          propertyOrdering: ["reply", "stickerName"],
+        },
+    },
+  };
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    ...(isOpenRouter ? { Authorization: `Bearer ${apiKey}` } : { "x-goog-api-key": apiKey }),
   };
   let raw: string;
   try {
     const response = await fetch(url, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(30_000),
     });
-    if (response.status === 429) throw new GeminiChatError("quota", "OpenRouter");
+    if (response.status === 429) throw new GeminiChatError("quota", providerName);
     raw = await response.text();
     if (!response.ok) {
       const detail = extractProviderError(raw, apiKey) ?? `HTTP ${response.status}`;
-      throw new GeminiChatError("unavailable", "OpenRouter", detail);
+      throw new GeminiChatError("unavailable", providerName, detail);
     }
   } catch (error) {
     if (error instanceof GeminiChatError) throw error;
     const detail = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")
       ? "timeout"
       : "koneksi gagal";
-    throw new GeminiChatError("unavailable", "OpenRouter", detail);
+    throw new GeminiChatError("unavailable", providerName, detail);
   }
 
-  let result: { choices?: Array<{ message?: { content?: unknown }; error?: unknown }> };
+  let result: {
+    choices?: Array<{ message?: { content?: unknown }; error?: unknown }>;
+    candidates?: Array<{ content?: { parts?: GeminiPart[] } }>;
+  };
   try {
     result = JSON.parse(raw) as typeof result;
   } catch {
-    throw new GeminiChatError("unavailable", "OpenRouter", INVALID_REPLY_DETAIL);
+    throw new GeminiChatError("unavailable", providerName, INVALID_REPLY_DETAIL);
   }
-  const choice = result?.choices?.[0];
-  if (choice?.error) {
-    throw new GeminiChatError("unavailable", "OpenRouter", extractProviderError(raw, apiKey) ?? INVALID_REPLY_DETAIL);
+  let output: unknown;
+  if (isOpenRouter) {
+    const choice = result?.choices?.[0];
+    if (choice?.error) {
+      throw new GeminiChatError("unavailable", providerName, extractProviderError(raw, apiKey) ?? INVALID_REPLY_DETAIL);
+    }
+    output = choice?.message?.content;
+  } else {
+    output = result?.candidates?.[0]?.content?.parts?.map(part => part.text ?? "").join("");
   }
-  const output = choice?.message?.content;
   if (typeof output !== "string" || !output.trim()) {
-    throw new GeminiChatError("unavailable", "OpenRouter", extractProviderError(raw, apiKey) ?? INVALID_REPLY_DETAIL);
+    throw new GeminiChatError("unavailable", providerName, extractProviderError(raw, apiKey) ?? INVALID_REPLY_DETAIL);
   }
 
   let answer: { reply?: unknown; stickerName?: unknown };
   try {
     answer = JSON.parse(output) as typeof answer;
   } catch {
-    throw new GeminiChatError("unavailable", "OpenRouter", INVALID_REPLY_DETAIL);
+    throw new GeminiChatError("unavailable", providerName, INVALID_REPLY_DETAIL);
   }
   if (typeof answer?.reply !== "string" || !answer.reply.trim()) {
-    throw new GeminiChatError("unavailable", "OpenRouter", INVALID_REPLY_DETAIL);
+    throw new GeminiChatError("unavailable", providerName, INVALID_REPLY_DETAIL);
   }
   const text = answer.reply.trim();
   const stickerName = !isQa && typeof answer.stickerName === "string" && stickerNames.includes(answer.stickerName)
@@ -246,6 +285,7 @@ async function requestReply(
 }
 
 const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export function getOpenRouterModel(): string {
   return process.env.OPENROUTER_MODEL?.trim() || DEFAULT_OPENROUTER_MODEL;

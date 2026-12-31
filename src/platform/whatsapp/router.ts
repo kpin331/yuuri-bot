@@ -44,6 +44,7 @@ import { maybeHandleWordleReply } from "./commands/wordle.js";
 import { runWhatsAppAiReply } from "./ai-reply.js";
 import { findCatalogSticker, whatsappStickerId } from "../../lib/sticker-catalog.js";
 import { runOwnerToggle, runToggle } from "./commands/toggle.js";
+import { runAiProviderCommand } from "./commands/ai-provider.js";
 import { normalizeMessageContent } from "@whiskeysockets/baileys";
 import { logCommandError } from "../../lib/command-error.js";
 import { runtimeOptions, writeLog } from "../../lib/runtime.js";
@@ -397,6 +398,9 @@ export async function handleIncoming(message: IncomingMessage): Promise<void> {
   if (parsed.prefix === getAdminPrefix()) {
     if (parsed.args === "" && (parsed.name === "ping" || parsed.name === "neoping" || parsed.name === "groupinfo")) {
       adminPrefixCommand = true;
+    } else if (parsed.name === "ai" && /^set(?:\s|$)/i.test(parsed.args)) {
+      await runAiProviderCommand(message, parsed.args, role);
+      return;
     } else {
       await runToggle(message, `${parsed.name} ${parsed.args}`.trim(), role);
       return;
