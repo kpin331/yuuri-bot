@@ -5,13 +5,18 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { proto, type WASocket } from "@whiskeysockets/baileys";
+import { proto, type WASocket, type WAMessage } from "@whiskeysockets/baileys";
 import protobuf from "protobufjs/minimal.js";
-import { makeSoundSticker, makeAnimatedSticker } from "../src/lib/stickers.js";
+import { makeSoundSticker, makeAnimatedSticker, stickerToMp4 } from "../src/lib/stickers.js";
 import { tovidCommand } from "../src/platform/whatsapp/commands/tovid.js";
 import type { IncomingMessage } from "../src/platform/whatsapp/types.js";
 import { TOOLS } from "../src/lib/tools.js";
-import { installSoundStickerDecoder, relaySoundSticker, stickerAudio } from "../src/platform/whatsapp/sound-sticker.js";
+import {
+  installSoundStickerDecoder,
+  relaySoundSticker,
+  rememberIncomingSoundSticker,
+  stickerAudio,
+} from "../src/platform/whatsapp/sound-sticker.js";
 
 function chunks(webp: Buffer, name: string): Buffer[] {
   const found: Buffer[] = [];
@@ -150,19 +155,20 @@ it(`stretches ${size} to a square and keeps all ${seconds} seconds of animation 
     const nativeSticker = structuredClone(quoted!.stickerMessage!);
     assert.equal(nativeSticker.audioMessage?.directPath, "/audio");
     assert.equal(stickerAudio(nativeSticker)?.directPath, "/audio");
-    const mp4 = join(dir, "with-sound.mp4");
+    const strippedSticker = structuredClone(nativeSticker);
+    delete strippedSticker.audioMessage;
+    assert.equal(stickerAudio(strippedSticker), undefined);
+
     const originalFetch = globalThis.fetch;
-    let result: Buffer | undefined;
-    try {
-      globalThis.fetch = async url => {
-        const data = uploads.get(new URL(String(url)).pathname.slice(1));
-        assert.ok(data);
-        return new Response(new Uint8Array(data));
-      };
+    const probeStreams = (file: string) => JSON.parse(execFileSync(TOOLS.ffprobe, ["-v", "error",
+      "-show_entries", "stream=codec_name,duration", "-of", "json", file],
+      { windowsHide: true, encoding: "utf8" })).streams as { codec_name: string; duration: string }[];
+    const runTovid = async (chatId: string, quotedId: string, stickerMessage: proto.Message.IStickerMessage) => {
+      let result: Buffer | undefined;
       const message = {
         message: { key: { id: "cmd" } },
-        quoted: { key: { id: "sticker" }, message: { stickerMessage: nativeSticker } },
-        chatId: "2@s.whatsapp.net", sock: {
+        quoted: { key: { id: quotedId }, message: { stickerMessage } },
+        chatId, sock: {
           sendMessage: async (_jid: string, content: { video?: Buffer; text?: string }) => {
             if (content.text) throw new Error(content.text);
             if (content.video) result = content.video;
@@ -170,18 +176,42 @@ it(`stretches ${size} to a square and keeps all ${seconds} seconds of animation 
         },
       } as unknown as IncomingMessage;
       await tovidCommand.run({ message, args: "", role: "member" });
+      assert.ok(result, `expected a video for quoted id ${quotedId}`);
+      return result;
+    };
+    try {
+      globalThis.fetch = async url => {
+        const data = uploads.get(new URL(String(url)).pathname.slice(1));
+        assert.ok(data);
+        return new Response(new Uint8Array(data));
+      };
+      const mp4 = join(dir, "with-sound.mp4");
+      await writeFile(mp4, await runTovid("2@s.whatsapp.net", id, strippedSticker));
+      const streams = probeStreams(mp4);
+      assert.deepEqual(streams.map(stream => stream.codec_name), ["h264", "aac"]);
+      assert.ok(streams.every(stream => Math.abs(Number(stream.duration) - seconds) < 0.15));
+
+      rememberIncomingSoundSticker({
+        key: { remoteJid: "3@s.whatsapp.net", id: "incoming-sound" },
+        message: quoted!,
+      } as unknown as WAMessage);
+      const incomingFile = join(dir, "incoming.mp4");
+      await writeFile(incomingFile, await runTovid("3@s.whatsapp.net", "incoming-sound", strippedSticker));
+      assert.deepEqual(probeStreams(incomingFile).map(stream => stream.codec_name), ["h264", "aac"]);
+
+      const silentFile = join(dir, "no-cache.mp4");
+      await writeFile(silentFile, await runTovid("2@s.whatsapp.net", "unknown-sticker", strippedSticker));
+      assert.deepEqual(probeStreams(silentFile).map(stream => stream.codec_name), ["h264"]);
     } finally {
       globalThis.fetch = originalFetch;
     }
-    assert.ok(result);
-    await writeFile(mp4, result);
-    const streams = JSON.parse(execFileSync(TOOLS.ffprobe, ["-v", "error", "-show_entries", "stream=codec_name,duration",
-      "-of", "json", mp4], { windowsHide: true, encoding: "utf8" })).streams as { codec_name: string; duration: string }[];
-    assert.deepEqual(streams.map(stream => stream.codec_name), ["h264", "aac"]);
-    assert.ok(streams.every(stream => Math.abs(Number(stream.duration) - seconds) < 0.15));
+
     await makeAnimatedSticker(input, sticker);
     const ordinaryFrames = chunks(await readFile(sticker), "ANMF");
     assert.ok(Math.abs(ordinaryFrames.reduce((sum, frame) => sum + frame.readUIntLE(12, 3), 0) - 3000) < 100);
+    const ordinaryMp4 = join(dir, "ordinary.mp4");
+    await stickerToMp4(sticker, ordinaryMp4);
+    assert.deepEqual(probeStreams(ordinaryMp4).map(stream => stream.codec_name), ["h264"]);
     const silent = join(dir, "silent.mp4");
     execFileSync(TOOLS.ffmpeg, ["-loglevel", "error", "-i", input, "-an", "-c:v", "copy", silent], { windowsHide: true });
     await assert.rejects(makeSoundSticker(silent, sticker, audio, metadata), /tidak punya suara/);

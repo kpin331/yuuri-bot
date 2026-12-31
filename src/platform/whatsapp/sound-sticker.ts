@@ -1,8 +1,17 @@
-import { generateWAMessageFromContent, prepareWAMessageMedia, proto } from "@whiskeysockets/baileys";
+import {
+  generateWAMessageFromContent,
+  normalizeMessageContent,
+  prepareWAMessageMedia,
+  proto,
+  type WAMessage,
+} from "@whiskeysockets/baileys";
 import protobuf from "protobufjs/minimal.js";
 import type { ReplyTarget } from "./reply.js";
 
 const audioBySticker = new WeakMap<proto.Message.IStickerMessage, Uint8Array>();
+// WhatsApp drops audioMessage from quoted sound stickers, so keep recent metadata by chat and message id.
+const audioCache = new Map<string, Uint8Array>();
+const AUDIO_CACHE_LIMIT = 2000;
 let installed = false;
 let decoderInstalled = false;
 
@@ -76,6 +85,33 @@ export function attachStickerAudio(sticker: proto.Message.IStickerMessage, audio
   audioBySticker.set(sticker, proto.Message.AudioMessage.encode(audio).finish());
 }
 
+export function rememberStickerAudio(
+  chatId: string,
+  messageId: string,
+  audio: proto.Message.IAudioMessage,
+): void {
+  const key = `${chatId}:${messageId}`;
+  audioCache.delete(key);
+  audioCache.set(key, proto.Message.AudioMessage.encode(audio).finish());
+  if (audioCache.size > AUDIO_CACHE_LIMIT) {
+    const oldest = audioCache.keys().next().value;
+    if (oldest !== undefined) audioCache.delete(oldest);
+  }
+}
+
+export function cachedStickerAudio(chatId: string, messageId: string): proto.Message.IAudioMessage | undefined {
+  const bytes = audioCache.get(`${chatId}:${messageId}`);
+  return bytes ? proto.Message.AudioMessage.decode(bytes) : undefined;
+}
+
+export function rememberIncomingSoundSticker(message: WAMessage): void {
+  const chatId = message.key?.remoteJid;
+  const messageId = message.key?.id;
+  const sticker = normalizeMessageContent(message.message)?.stickerMessage;
+  const audio = sticker ? stickerAudio(sticker) : undefined;
+  if (chatId && messageId && audio) rememberStickerAudio(chatId, messageId, audio);
+}
+
 export async function relaySoundSticker(target: ReplyTarget, sticker: Buffer, audio: Buffer): Promise<string> {
   const { sock, jid } = target;
   if (!sock.user) throw new Error("WhatsApp belum terhubung.");
@@ -88,7 +124,10 @@ export async function relaySoundSticker(target: ReplyTarget, sticker: Buffer, au
     userJid: sock.user.id, quoted: target.quoted ?? undefined,
   });
   const message = outgoing.message;
-  if (!message?.stickerMessage || !sound.audioMessage) throw new Error("Media stiker belum siap.");
-  attachStickerAudio(message.stickerMessage, sound.audioMessage);
-  return sock.relayMessage(jid, message, { messageId: outgoing.key.id ?? undefined });
+  const audioMessage = sound.audioMessage;
+  if (!message?.stickerMessage || !audioMessage) throw new Error("Media stiker belum siap.");
+  attachStickerAudio(message.stickerMessage, audioMessage);
+  const id = await sock.relayMessage(jid, message, { messageId: outgoing.key.id ?? undefined });
+  rememberStickerAudio(jid, id, audioMessage);
+  return id;
 }

@@ -1,6 +1,6 @@
 import { normalizeMessageContent } from "@whiskeysockets/baileys";
 import { logCommandError } from "../../../lib/command-error.js";
-import { stickerAudio } from "../sound-sticker.js";
+import { cachedStickerAudio, stickerAudio } from "../sound-sticker.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stickerToMp4 } from "../../../lib/stickers.js";
@@ -28,7 +28,9 @@ export const tovidCommand: WaCommand = {
         const output = join(dir, "sticker.mp4");
 
         await writeFile(input, await downloadMedia(source, message.sock));
-        const audio = stickerAudio(sticker);
+        const audio = stickerAudio(sticker) ?? (source.key.id
+          ? cachedStickerAudio(message.chatId, source.key.id)
+          : undefined);
         const audioPath = audio ? join(dir, "sound.ogg") : undefined;
         if (audio && audioPath) {
           await writeFile(audioPath, await downloadMedia({ key: source.key, message: { audioMessage: audio } }, message.sock));

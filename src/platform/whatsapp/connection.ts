@@ -10,7 +10,7 @@ import qrcode from "qrcode-terminal";
 import { getPairingNumber, getWaAuthDir } from "../../lib/config.js";
 import { logCommandError } from "../../lib/command-error.js";
 import { lookupHost, runtimeOptions, trackRuntimeTelemetry, writeLog } from "../../lib/runtime.js";
-import { installSoundStickerDecoder } from "./sound-sticker.js";
+import { installSoundStickerDecoder, rememberIncomingSoundSticker } from "./sound-sticker.js";
 import { rememberContactNames } from "./contact-names.js";
 import { extractIncoming } from "./message.js";
 import { logger, installSessionLogRedaction } from "./logger.js";
@@ -126,6 +126,11 @@ export function connectWhatsApp(options: ConnectionOptions): WhatsAppConnection 
         let skippedDuplicate = 0;
         let skippedIgnored = 0;
         for (const raw of messages) {
+          try {
+            rememberIncomingSoundSticker(raw);
+          } catch (error) {
+            logCommandError("whatsapp simpan audio stiker", error);
+          }
           if (!shouldHandleUpsert(raw, type)) {
             skippedOld += 1;
             continue;
