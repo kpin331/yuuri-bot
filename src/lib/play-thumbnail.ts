@@ -1,9 +1,19 @@
+import sharp from "sharp";
+
 const MAX_PLAY_THUMBNAIL_BYTES = 8 * 1024 * 1024;
 const PLAY_THUMBNAIL_TIMEOUT_MS = 10_000;
+export const PLAY_COVER_SIZE = 720;
 
 export interface PlayThumbnail {
   data: Buffer;
   fileName: string;
+}
+
+export function squarePlayCover(data: Buffer): Promise<Buffer> {
+  return sharp(data)
+    .resize(PLAY_COVER_SIZE, PLAY_COVER_SIZE, { fit: "cover" })
+    .jpeg({ quality: 90 })
+    .toBuffer();
 }
 
 export async function fetchPlayThumbnail(url: string): Promise<PlayThumbnail | null> {

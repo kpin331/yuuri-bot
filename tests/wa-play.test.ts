@@ -3,6 +3,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
+import sharp from "sharp";
+import { PLAY_COVER_SIZE } from "../src/lib/play-thumbnail.js";
 import type { SearchResult } from "../src/lib/play.js";
 import { YTMUSIC_EMPTY_MESSAGE, YTMUSIC_SEARCH_FAILED_MESSAGE } from "../src/lib/ytmusic.js";
 import {
@@ -43,11 +45,31 @@ async function audioFixture(): Promise<string> {
   return path;
 }
 
-function makeMessage(text: string, sent: Sent[]): IncomingMessage {
+async function wideCoverFixture(): Promise<Buffer> {
+  const center = await sharp({
+    create: { width: 500, height: 500, channels: 3, background: { r: 0, g: 0, b: 255 } },
+  }).png().toBuffer();
+  return sharp({
+    create: { width: 1000, height: 500, channels: 3, background: { r: 255, g: 0, b: 0 } },
+  })
+    .composite([{ input: center, left: 250, top: 0 }])
+    .png()
+    .toBuffer();
+}
+
+function makeMessage(text: string, sent: Sent[], events?: string[]): IncomingMessage {
   return {
     sock: {
       sendMessage: async (jid: string, content: unknown) => {
-        sent.push({ jid, content: content as SentContent });
+        const parsed = content as SentContent & { react?: { text?: string } };
+        sent.push({ jid, content: parsed });
+        if (events) {
+          if (parsed.react) events.push("react");
+          else if (parsed.image) events.push("image");
+          else if (parsed.audio) events.push("audio");
+          else if (parsed.text) events.push(`text:${parsed.text}`);
+          else events.push("other");
+        }
         return { key: { id: `sent-${sent.length}` } };
       },
     },
@@ -143,9 +165,12 @@ describe("WhatsApp .play selection", () => {
     assert.ok(downloadPathArg.length > 0);
     assert.equal(downloadedUrl, "https://example.invalid/clip");
     assert.equal(playStore.get("chat-1@s.whatsapp.net", "62811"), undefined);
-    assert.ok(textMessages(sent).includes("Sedang mengunduh audio…"));
+    assert.ok(!textMessages(sent).some((text) => text.includes("Sedang mengunduh audio")));
     assert.ok(!textMessages(sent).some((text) => text.includes("audio atau video")));
-    const audio = sent.find((item) => item.content.audio);
+    const captionIndex = sent.findIndex((item) => item.content.text?.includes("Short clip"));
+    const audioIndex = sent.findIndex((item) => item.content.audio);
+    assert.ok(captionIndex >= 0 && audioIndex > captionIndex);
+    const audio = sent[audioIndex];
     assert.ok(audio?.content.audio);
     assert.deepEqual(audio?.content.audio, Buffer.from("audio-bytes"));
     assert.equal(audio?.content.mimetype, "audio/mp4");
@@ -185,14 +210,15 @@ describe("WhatsApp .play selection", () => {
     assert.equal(probedUrl, "https://example.invalid/clip");
     assert.equal(seenInfoJson, '{"id":"clip"}');
     assert.ok(textMessages(sent).includes("Sedang mengambil info media…"));
-    assert.ok(textMessages(sent).includes("Sedang mengunduh audio…"));
+    assert.ok(!textMessages(sent).some((text) => text.includes("Sedang mengunduh audio")));
     assert.ok(textMessages(sent).some((text) => text.includes("Probed song") && text.includes("Uploader")));
     assert.equal(sent.find((item) => item.content.audio)?.content.seconds, 75);
     assert.equal(playStore.get("chat-1@s.whatsapp.net", "62811"), undefined);
   });
 
-  it("sends the cover with track info before the audio file", async () => {
+  it("downloads both files, then sends the cropped cover before the audio", async () => {
     const file = await audioFixture();
+    const cover = await wideCoverFixture();
     sessionWith({
       index: 1,
       id: "clip",
@@ -204,29 +230,72 @@ describe("WhatsApp .play selection", () => {
       thumbnail: "https://img.test/clip.jpg",
     });
     const sent: Sent[] = [];
+    const events: string[] = [];
     let thumbnailUrl = "";
 
-    const handled = await maybeHandlePlayReply(makeMessage("1", sent), {
+    const handled = await maybeHandlePlayReply(makeMessage("1", sent, events), {
       probe: async () => null,
-      download: async () => ({ path: file }),
+      download: async () => {
+        events.push("download:done");
+        return { path: file };
+      },
       thumbnail: async (url) => {
         thumbnailUrl = url;
-        return { data: Buffer.from("cover-bytes"), fileName: "thumbnail.jpg" };
+        events.push("thumbnail:done");
+        return { data: cover, fileName: "thumbnail.jpg" };
       },
     });
 
     assert.equal(handled, true);
     assert.equal(thumbnailUrl, "https://img.test/clip.jpg");
     const imageIndex = sent.findIndex((item) => item.content.image);
-    const statusIndex = sent.findIndex((item) => item.content.text === "Sedang mengunduh audio…");
     const audioIndex = sent.findIndex((item) => item.content.audio);
-    assert.ok(imageIndex >= 0 && statusIndex > imageIndex && audioIndex > statusIndex);
-    assert.deepEqual(sent[imageIndex]?.content.image, Buffer.from("cover-bytes"));
+    assert.ok(imageIndex >= 0 && audioIndex > imageIndex);
+    assert.ok(events.indexOf("download:done") >= 0);
+    assert.ok(events.indexOf("thumbnail:done") >= 0);
+    assert.ok(events.indexOf("download:done") < events.indexOf("image"));
+    assert.ok(events.indexOf("thumbnail:done") < events.indexOf("image"));
+    assert.ok(!textMessages(sent).some((text) => text.includes("Sedang mengunduh audio")));
+
+    const sentCover = sent[imageIndex]!.content.image!;
+    const meta = await sharp(sentCover).metadata();
+    assert.equal(meta.width, PLAY_COVER_SIZE);
+    assert.equal(meta.height, PLAY_COVER_SIZE);
+    const { data, info } = await sharp(sentCover).raw().toBuffer({ resolveWithObject: true });
+    const leftOffset = (Math.floor(info.height / 2) * info.width + 10) * info.channels;
+    assert.ok(data[leftOffset]! < 50, "side panel color should be gone");
+    assert.ok(data[leftOffset + 2]! > 200, "center cover should remain");
+
     const caption = sent[imageIndex]?.content.caption ?? "";
     assert.ok(caption.includes("Short clip"));
     assert.ok(caption.includes("Artis"));
     assert.ok(caption.includes("1:00"));
     assert.ok(caption.includes("Album"));
+  });
+
+  it("falls back to the original thumbnail when it cannot be cropped", async () => {
+    const file = await audioFixture();
+    sessionWith({
+      index: 1,
+      id: "clip",
+      title: "Short clip",
+      url: "https://example.invalid/clip",
+      duration: 60,
+      thumbnail: "https://img.test/clip.jpg",
+    });
+    const sent: Sent[] = [];
+
+    const handled = await maybeHandlePlayReply(makeMessage("1", sent), {
+      probe: async () => null,
+      download: async () => ({ path: file }),
+      thumbnail: async () => ({ data: Buffer.from("not-an-image"), fileName: "thumbnail.jpg" }),
+    });
+
+    assert.equal(handled, true);
+    const imageIndex = sent.findIndex((item) => item.content.image);
+    const audioIndex = sent.findIndex((item) => item.content.audio);
+    assert.ok(imageIndex >= 0 && audioIndex > imageIndex);
+    assert.deepEqual(sent[imageIndex]?.content.image, Buffer.from("not-an-image"));
   });
 
   it("rejects a probed duration above the limit without downloading", async () => {
@@ -392,7 +461,7 @@ describe("WhatsApp .play search and links", () => {
     assert.equal(probes, 1);
     assert.equal(downloads, 1);
     assert.ok(textMessages(sent).includes("Sedang mengambil info media…"));
-    assert.ok(textMessages(sent).includes("Sedang mengunduh audio…"));
+    assert.ok(!textMessages(sent).some((text) => text.includes("Sedang mengunduh audio")));
     assert.equal(sent.find((item) => item.content.audio)?.content.seconds, 120);
     assert.equal(playStore.get("chat-1@s.whatsapp.net", "62811"), undefined);
   });

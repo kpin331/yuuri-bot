@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { getCommandPrefix, getMaxDurationMinutes } from "../../../lib/config.js";
 import { exceedsUploadLimit, uploadLimitError } from "../../../lib/media.js";
 import { buildPlayCaption, formatSearchList, type PlayMeta, type SearchResult } from "../../../lib/play.js";
-import { fetchPlayThumbnail } from "../../../lib/play-thumbnail.js";
+import { fetchPlayThumbnail, squarePlayCover, type PlayThumbnail } from "../../../lib/play-thumbnail.js";
 import { DURATION_LIMIT_MESSAGE, durationLimitError, parsePlayLink, resolvePlayInput } from "../../../lib/playlink.js";
 import { makeTempDir, removeDir } from "../../../lib/temp.js";
 import { htmlToWhatsApp } from "../../../lib/text.js";
@@ -32,19 +32,27 @@ export interface PlayCommandDeps extends PlayDeliveryDeps {
 const DEFAULT_DEPS: PlayDeliveryDeps = { probe: probeInfo, download: downloadAudio, thumbnail: fetchPlayThumbnail };
 const DEFAULT_COMMAND_DEPS: PlayCommandDeps = { ...DEFAULT_DEPS, searchMusic: searchYouTubeMusic };
 
-async function sendTrackInfo(message: IncomingMessage, meta: PlayMeta, deps: PlayDeliveryDeps): Promise<void> {
+async function sendTrackInfo(
+  message: IncomingMessage,
+  meta: PlayMeta,
+  thumbnail: PlayThumbnail | null,
+): Promise<void> {
   const reply = replyTo(message);
   const caption = htmlToWhatsApp(buildPlayCaption(meta, "audio"));
-  if (meta.thumbnail) {
-    const loadThumbnail = deps.thumbnail ?? fetchPlayThumbnail;
-    const thumbnail = await loadThumbnail(meta.thumbnail);
-    if (thumbnail) {
-      try {
-        await sendImage(reply, thumbnail.data, caption, thumbnail.fileName);
-        return;
-      } catch (error) {
-        logCommandError("whatsapp .play cover", error);
-      }
+  if (thumbnail) {
+    let image = thumbnail.data;
+    let fileName = thumbnail.fileName;
+    try {
+      image = await squarePlayCover(thumbnail.data);
+      fileName = "thumbnail.jpg";
+    } catch (error) {
+      logCommandError("whatsapp .play cover crop", error);
+    }
+    try {
+      await sendImage(reply, image, caption, fileName);
+      return;
+    } catch (error) {
+      logCommandError("whatsapp .play cover", error);
     }
   }
   await sendText(reply, caption);
@@ -56,8 +64,17 @@ async function downloadAndSendAudio(
   deps: PlayDeliveryDeps = DEFAULT_DEPS,
 ): Promise<boolean> {
   const reply = replyTo(message);
-  await sendTrackInfo(message, target.meta, deps);
-  await sendText(reply, "Sedang mengunduh audio…");
+  const loadThumbnail = deps.thumbnail ?? fetchPlayThumbnail;
+  const thumbnailUrl = target.meta.thumbnail;
+  // Both downloads finish before the cover goes out so the audio follows immediately.
+  const thumbnailPromise: Promise<PlayThumbnail | null> = thumbnailUrl
+    ? Promise.resolve()
+        .then(() => loadThumbnail(thumbnailUrl))
+        .catch((error) => {
+          logCommandError("whatsapp .play cover", error);
+          return null;
+        })
+    : Promise.resolve(null);
   const dir = await makeTempDir("wa-play");
   try {
     const result = await deps.download(dir, target.url, { infoJson: target.infoJson });
@@ -72,6 +89,8 @@ async function downloadAndSendAudio(
       return false;
     }
 
+    const thumbnail = await thumbnailPromise;
+    await sendTrackInfo(message, target.meta, thumbnail);
     await sendAudio(reply, buffer, target.meta.duration);
     return true;
   } catch (error) {
